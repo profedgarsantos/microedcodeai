@@ -64,6 +64,36 @@ export function exigeChave(tipo: ProviderType): boolean {
   return tipo !== "ollama" && tipo !== "openai-compativel";
 }
 
+/**
+ * Modelos de raciocínio (OpenAI o1/o3/o4 e família GPT-5) só aceitam a
+ * temperatura padrão (1). Enviar outro valor devolve
+ * `400 invalid_request_error: Unsupported value: 'temperature'`.
+ */
+export function exigeTemperaturaPadrao(model: string): boolean {
+  const m = String(model || "").trim().toLowerCase();
+  return /^(o1|o3|o4)(-|$)/.test(m) || /^gpt-5(\.|-|$)/.test(m);
+}
+
+/**
+ * Corrige a temperatura antes de enviá-la à API: modelos de raciocínio ficam
+ * em 1 e a Anthropic aceita no máximo 1 (os demais aceitam 0–2).
+ */
+export function temperaturaEfetiva(
+  tipo: ProviderType,
+  model: string,
+  temperatura?: number
+): number {
+  const t =
+    typeof temperatura === "number" && Number.isFinite(temperatura)
+      ? temperatura
+      : 0.7;
+  if (exigeTemperaturaPadrao(model)) {
+    return 1;
+  }
+  const limite = tipo === "anthropic" ? 1 : 2;
+  return Math.min(limite, Math.max(0, t));
+}
+
 function normalizarBase(base: string): string {
   return base.replace(/\/+$/, "");
 }
@@ -151,7 +181,7 @@ async function streamOpenAI(cfg: StreamConfig, base: string): Promise<void> {
     body: JSON.stringify({
       model: cfg.model,
       messages: cfg.messages,
-      temperature: cfg.temperature ?? 0.7,
+      temperature: temperaturaEfetiva(cfg.providerType, cfg.model, cfg.temperature),
       stream: true,
     }),
     signal: cfg.signal,
@@ -205,7 +235,7 @@ async function streamAnthropic(cfg: StreamConfig, base: string): Promise<void> {
     body: JSON.stringify({
       model: cfg.model,
       max_tokens: 4096,
-      temperature: cfg.temperature ?? 0.7,
+      temperature: temperaturaEfetiva("anthropic", cfg.model, cfg.temperature),
       system: system || undefined,
       messages,
       stream: true,
@@ -248,7 +278,9 @@ async function streamOllama(cfg: StreamConfig, base: string): Promise<void> {
       model: cfg.model,
       messages: cfg.messages,
       stream: true,
-      options: { temperature: cfg.temperature ?? 0.7 },
+      options: {
+        temperature: temperaturaEfetiva(cfg.providerType, cfg.model, cfg.temperature),
+      },
     }),
     signal: cfg.signal,
   });

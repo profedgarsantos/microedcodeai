@@ -294,6 +294,23 @@ body {
   color: var(--vscode-textLink-foreground);
 }
 
+.painel-config .cfg-temp-aviso {
+  margin: 4px 0 0;
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.painel-config .cfg-validacao {
+  margin: 0 0 8px;
+  color: var(--vscode-descriptionForeground);
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.4;
+}
+
+.painel-config .cfg-validacao-erro {
+  color: var(--vscode-errorForeground);
+}
+
 .btn-status {
   background: none;
   border: none;
@@ -645,6 +662,17 @@ button.secundario:hover {
 
 .painel-config input[type="range"] {
   padding: 0;
+}
+
+/* System prompt: área ampla para textos longos. */
+#cfg-system {
+  min-height: 190px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.previa-url-projeto {
+  font-weight: 600;
 }
 
 .painel-config select {

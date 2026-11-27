@@ -62,10 +62,13 @@
     linkChave: document.getElementById("cfg-link-chave"),
     temp: document.getElementById("cfg-temp"),
     tempValor: document.getElementById("cfg-temp-valor"),
+    tempAviso: document.getElementById("cfg-temp-aviso"),
+    validacao: document.getElementById("cfg-validacao"),
     system: document.getElementById("cfg-system"),
     aplicarAuto: document.getElementById("cfg-aplicar-auto"),
     previaAuto: document.getElementById("cfg-previa-auto"),
     previaUrl: document.getElementById("cfg-previa-url"),
+    previaUrlProjeto: document.getElementById("previa-url-projeto"),
     execAuto: document.getElementById("cfg-exec-auto"),
     microfone: document.getElementById("cfg-microfone"),
     audioModelo: document.getElementById("cfg-audio-modelo"),
@@ -839,6 +842,42 @@
       : _t("modelBaseUrlPlaceholderRequired");
 
     atualizarLinkChave(tipo);
+    atualizarTravaTemperatura(el.modeloSelect.value);
+  }
+
+  // Modelos de raciocínio (GPT-5, o1/o3/o4) só aceitam temperatura 1.
+  function modeloExigeTemperaturaPadrao(modelo) {
+    var m = String(modelo || "").trim().toLowerCase();
+    return /^(o1|o3|o4)(-|$)/.test(m) || /^gpt-5(\.|-|$)/.test(m);
+  }
+
+  // Trava o slider em 1 quando o modelo não aceita outra temperatura.
+  function atualizarTravaTemperatura(modelo) {
+    if (!el.temp) {
+      return;
+    }
+    var travado = modeloExigeTemperaturaPadrao(modelo);
+    if (travado) {
+      el.temp.value = "1";
+      el.tempValor.textContent = "1";
+    }
+    el.temp.disabled = travado;
+    if (el.tempAviso) {
+      el.tempAviso.textContent = travado ? _t("temperatureFixed") : "";
+      el.tempAviso.classList.toggle("oculto", !travado);
+    }
+  }
+
+  // Estado do botão Salvar enquanto o provedor é validado no backend.
+  function definirValidando(ativo) {
+    if (el.btnSalvar) {
+      el.btnSalvar.disabled = ativo;
+    }
+    if (el.validacao) {
+      el.validacao.classList.remove("cfg-validacao-erro");
+      el.validacao.textContent = ativo ? _t("configValidating") : "";
+      el.validacao.classList.toggle("oculto", !ativo);
+    }
   }
 
   // Mostra/oculta o link para criar a chave de API conforme o provedor.
@@ -858,8 +897,24 @@
     return el.modeloSelect.value;
   }
 
+  // Mostra o projeto dono da URL de pré-visualização e desabilita o campo
+  // quando não há projeto aberto (a URL é gravada por projeto, não globalmente).
+  function aplicarContextoProjetoPrevia(projeto) {
+    if (configAtual) {
+      configAtual.projeto = projeto || "";
+    }
+    if (el.previaUrlProjeto) {
+      el.previaUrlProjeto.textContent = projeto ? " \u2014 " + projeto : "";
+    }
+    if (el.previaUrl) {
+      el.previaUrl.disabled = !projeto;
+      el.previaUrl.title = projeto ? "" : _t("configPreviewUrlNoProject");
+    }
+  }
+
   function abrirConfig() {
     perfilEmEdicao = "";
+    definirValidando(false);
     if (el.cfgEditando) {
       el.cfgEditando.textContent = "";
       el.cfgEditando.classList.add("oculto");
@@ -877,6 +932,7 @@
     if (el.previaUrl) {
       el.previaUrl.value = configAtual.previaUrl || "";
     }
+    aplicarContextoProjetoPrevia(configAtual.projeto || "");
     if (el.execAuto) {
       el.execAuto.checked = configAtual.executarComandosAutomaticamente === true;
     }
@@ -922,7 +978,9 @@
     };
     vscode.postMessage({ tipo: "salvarConfig", dados: dados });
     perfilEmEdicao = "";
-    fecharConfig();
+    // O backend valida o provedor antes de confirmar; o painel fecha ao
+    // receber "configValidada" com sucesso ou mostra o erro inline.
+    definirValidando(true);
   }
 
   // Nome traduzido do provedor.
@@ -1091,6 +1149,9 @@
         ? _t("configApiKeyStatusSaved")
         : "";
     }
+    if (el.previaUrl) {
+      el.previaUrl.title = configAtual.projeto ? "" : _t("configPreviewUrlNoProject");
+    }
 
     // Aviso de modelo salvo em edição.
     if (el.cfgEditando && perfilEmEdicao) {
@@ -1167,6 +1228,12 @@
     atualizarListaModelos(el.provider.value, "");
     atualizarAvisoAudio(el.provider.value);
   });
+
+  if (el.modeloSelect) {
+    el.modeloSelect.addEventListener("change", function () {
+      atualizarTravaTemperatura(el.modeloSelect.value);
+    });
+  }
 
   // Modelos salvos: aplicar ao escolher e permitir excluir o selecionado.
   if (el.perfil) {
@@ -1360,12 +1427,17 @@
         atualizarBarraStatus();
         atualizarPerfis(msg.dados.perfis || [], msg.dados.perfilAtivoId || "");
         atualizarAvisoAudio(msg.dados.providerType || "openai");
+        aplicarContextoProjetoPrevia(msg.dados.projeto || "");
         // Se a configuração está aberta (ex.: ao aplicar um modelo salvo),
         // reflete provedor/modelo/URL sem apagar a chave digitada.
         if (el.painelConfig && !el.painelConfig.classList.contains("oculto")) {
           el.provider.value = msg.dados.providerType || "openai";
           el.baseUrl.value = msg.dados.baseUrl || "";
           atualizarListaModelos(el.provider.value, msg.dados.model || "");
+          // A URL de pré-visualização é lida das configurações do projeto.
+          if (el.previaUrl) {
+            el.previaUrl.value = msg.dados.previaUrl || "";
+          }
         }
         break;
 
@@ -1474,6 +1546,17 @@
         bolhaAtual = null;
         var bolhaErro = criarBolha("diagError", "erro");
         bolhaErro.innerHTML = renderInline(msg.texto || _t("errorIaUnknown"));
+        break;
+
+      case "configValidada":
+        definirValidando(false);
+        if (msg.ok) {
+          fecharConfig();
+        } else if (el.validacao) {
+          el.validacao.textContent = _t("configValidationFailed", msg.texto || "");
+          el.validacao.classList.add("cfg-validacao-erro");
+          el.validacao.classList.remove("oculto");
+        }
         break;
 
       case "info":

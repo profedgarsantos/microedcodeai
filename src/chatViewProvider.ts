@@ -9,6 +9,7 @@ import {
   streamChat,
   urlBasePadrao,
   exigeChave,
+  temperaturaEfetiva,
 } from "./providers";
 import {
   Acao,
@@ -163,7 +164,17 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   constructor(
     private readonly contexto: vscode.ExtensionContext,
     private readonly uriExtensao: vscode.Uri
-  ) {}
+  ) {
+    // A URL de pré-visualização é por projeto: ao trocar/adicionar pastas,
+    // recarrega a configuração para mostrar o valor do projeto ativo.
+    this.contexto.subscriptions.push(
+      vscode.workspace.onDidChangeWorkspaceFolders(() => {
+        if (this.view) {
+          void this.postarConfig();
+        }
+      })
+    );
+  }
 
   public resolveWebviewView(webviewView: vscode.WebviewView): void {
     this.view = webviewView;
@@ -530,7 +541,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   }
 
   private async lerConfig(): Promise<ConfiguracaoAtual> {
-    const cfg = vscode.workspace.getConfiguration("microedcodeai");
+    // Com o escopo do projeto, a URL de pré-visualização vem das configurações
+    // da pasta aberta (e não de um valor global da aplicação).
+    const pasta = vscode.workspace.workspaceFolders?.[0];
+    const cfg = vscode.workspace.getConfiguration("microedcodeai", pasta?.uri);
     const providerType = cfg.get<ProviderType>("providerType", "openai");
     const model = cfg.get<string>("model", "gpt-5.4-mini");
     const baseUrl = cfg.get<string>("baseUrl", "");
@@ -559,7 +573,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     };
   }
 
-  private async enviarConfig(): Promise<void> {
+  /** Envia apenas a configuração atual ao webview (sem recarregar o chat). */
+  private async postarConfig(): Promise<void> {
     const config = await this.lerConfig();
     const modelos = await cacheCompleto(this.uriExtensao);
     this.view?.webview.postMessage({
@@ -570,8 +585,15 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         modelos,
         i18n: traducoesWebview(),
         idioma: idiomaAtivo(),
+        // Nome do projeto aberto: a URL de pré-visualização é salva por projeto.
+        projeto: vscode.workspace.workspaceFolders?.[0]?.name ?? "",
       },
     });
+  }
+
+  private async enviarConfig(): Promise<void> {
+    const config = await this.lerConfig();
+    await this.postarConfig();
     // Carrega a última conversa automaticamente (se houver)
     this.carregarUltimaConversa();
     // Alterações da sessão que ainda podem ser revertidas.
@@ -629,12 +651,23 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private async salvarConfig(dados: any): Promise<void> {
     const cfg = vscode.workspace.getConfiguration("microedcodeai");
     const tipo = dados.providerType as ProviderType;
+    const modelo = String(dados.model ?? "").trim();
+    const baseUrlFinal = String(dados.baseUrl ?? "").trim() || urlBasePadrao(tipo);
+    let temperaturaAjustada: { para: number } | undefined;
+    let temperaturaUsada: number | undefined;
 
     await cfg.update("providerType", tipo, vscode.ConfigurationTarget.Global);
-    await cfg.update("model", String(dados.model ?? "").trim(), vscode.ConfigurationTarget.Global);
+    await cfg.update("model", modelo, vscode.ConfigurationTarget.Global);
     await cfg.update("baseUrl", String(dados.baseUrl ?? "").trim(), vscode.ConfigurationTarget.Global);
     if (typeof dados.temperature === "number") {
-      await cfg.update("temperature", dados.temperature, vscode.ConfigurationTarget.Global);
+      // Valida a temperatura no momento de salvar: modelos de raciocínio
+      // (GPT-5, o1/o3/o4) só aceitam 1 e a Anthropic aceita no máximo 1.
+      const efetiva = temperaturaEfetiva(tipo, modelo, dados.temperature);
+      await cfg.update("temperature", efetiva, vscode.ConfigurationTarget.Global);
+      temperaturaUsada = efetiva;
+      if (Math.abs(efetiva - dados.temperature) > 1e-9) {
+        temperaturaAjustada = { para: efetiva };
+      }
     }
     if (typeof dados.systemPrompt === "string") {
       // Não persiste o system prompt se for igual ao padrão (permite troca de idioma)
@@ -701,6 +734,73 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       tipo: "info",
       texto: t("configSaved"),
     });
+    if (temperaturaAjustada) {
+      this.avisar(t("temperatureAdjusted", String(temperaturaAjustada.para), modelo));
+    }
+
+    // Testa a configuração imediatamente: erros (chave inválida, modelo
+    // inexistente, temperatura não suportada) aparecem no próprio painel,
+    // antes de o usuário perder tempo enviando uma mensagem no chat.
+    if (!modelo) {
+      this.view?.webview.postMessage({ tipo: "configValidada", ok: true });
+      return;
+    }
+    const chaveTeste =
+      chave || (await this.contexto.secrets.get(this.chaveSecreta(tipo))) || "";
+    const erroValidacao = await this.validarProvedor(
+      tipo,
+      modelo,
+      baseUrlFinal,
+      temperaturaUsada,
+      chaveTeste
+    );
+    if (erroValidacao) {
+      this.view?.webview.postMessage({
+        tipo: "configValidada",
+        ok: false,
+        texto: erroValidacao,
+      });
+      void vscode.window.showWarningMessage(t("configValidationFailed", erroValidacao));
+    } else {
+      this.view?.webview.postMessage({ tipo: "configValidada", ok: true });
+    }
+  }
+
+  /**
+   * Faz uma requisição mínima ao provedor para conferir se as configurações
+   * salvas são aceitas. Retorna a mensagem de erro da API ou undefined.
+   */
+  private async validarProvedor(
+    tipo: ProviderType,
+    modelo: string,
+    baseUrl: string,
+    temperatura: number | undefined,
+    apiKey: string
+  ): Promise<string | undefined> {
+    const controlador = new AbortController();
+    const limite = setTimeout(() => controlador.abort(), 20000);
+    try {
+      await streamChat({
+        providerType: tipo,
+        model: modelo,
+        baseUrl,
+        apiKey: apiKey || undefined,
+        temperature: temperatura,
+        messages: [{ role: "user", content: "ping" }],
+        signal: controlador.signal,
+        onChunk: () => {
+          // A resposta não importa: interessa apenas se a API aceita o pedido.
+        },
+      });
+      return undefined;
+    } catch (e: any) {
+      if (e?.name === "AbortError") {
+        return t("configValidationTimeout");
+      }
+      return e?.message ?? String(e);
+    } finally {
+      clearTimeout(limite);
+    }
   }
 
   /** Aplica um modelo salvo (provedor, modelo e URL base) e recarrega a tela. */
@@ -1744,9 +1844,10 @@ ${IDIOMAS.map((i) => `      <option value="${i.code}">${i.flag} ${i.label}</opti
 
     <label for="cfg-temp"><span data-i18n="configTemperature">${t("configTemperature")}</span>: <span id="cfg-temp-valor">0.7</span></label>
     <input id="cfg-temp" type="range" min="0" max="2" step="0.1" value="0.7" />
+    <p id="cfg-temp-aviso" class="dica cfg-temp-aviso oculto"></p>
 
     <label for="cfg-system" data-i18n="configSystemPrompt">${t("configSystemPrompt")}</label>
-    <textarea id="cfg-system" rows="3"></textarea>
+    <textarea id="cfg-system" rows="10"></textarea>
 
     <label class="check-config" title="${t("configApplyAutoTooltip")}" data-i18n-title="configApplyAutoTooltip">
       <input id="cfg-aplicar-auto" type="checkbox" />
@@ -1760,6 +1861,10 @@ ${IDIOMAS.map((i) => `      <option value="${i.code}">${i.flag} ${i.label}</opti
 
     <label for="cfg-previa-url" data-i18n="configPreviewUrl">${t("configPreviewUrl")}</label>
     <input id="cfg-previa-url" placeholder="${t("configPreviewUrlPlaceholder")}" data-i18n-placeholder="configPreviewUrlPlaceholder" />
+    <p class="dica" id="previa-url-hint">
+      <span data-i18n="configPreviewUrlHint">${t("configPreviewUrlHint")}</span>
+      <span id="previa-url-projeto" class="previa-url-projeto"></span>
+    </p>
 
     <label class="check-config" title="${t("configExecAutoTooltip")}" data-i18n-title="configExecAutoTooltip">
       <input id="cfg-exec-auto" type="checkbox" />
@@ -1781,6 +1886,8 @@ ${IDIOMAS.map((i) => `      <option value="${i.code}">${i.flag} ${i.label}</opti
       <input id="cfg-audio-modelo" placeholder="whisper-1" />
       <span class="dica" data-i18n="audioModelHint">${t("audioModelHint")}</span>
     </div>
+
+    <p id="cfg-validacao" class="dica cfg-validacao oculto"></p>
 
     <div class="acoes-config">
       <button id="btn-salvar" class="primario" data-i18n="configSave">${t("configSave")}</button>
