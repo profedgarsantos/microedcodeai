@@ -82,6 +82,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--espaco);
+  min-height: 0; /* permite encolher abaixo do conteúdo */
 }
 
 .boas-vindas {
@@ -127,6 +128,57 @@ body {
   background: var(--vscode-inputValidation-errorBackground, rgba(255, 80, 80, 0.12));
   border: 1px solid var(--vscode-inputValidation-errorBorder, #b91c1c);
   color: var(--vscode-foreground);
+}
+
+/* Mensagens aguardando na fila de execução */
+.fila-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--vscode-badge-background, rgba(127, 127, 127, 0.3));
+  color: var(--vscode-badge-foreground, inherit);
+  opacity: 0.9;
+}
+
+.fila-badge.cancelada {
+  background: var(--vscode-inputValidation-warningBackground, rgba(255, 200, 0, 0.25));
+  text-decoration: line-through;
+}
+
+.fila-cancelar {
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--vscode-input-border, rgba(127, 127, 127, 0.5));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+  font-size: 0.9em;
+  line-height: 1.4;
+}
+
+.fila-cancelar:hover {
+  background: var(--vscode-inputValidation-errorBackground, rgba(255, 80, 80, 0.2));
+}
+
+/* Saída de comandos executados pelo agente */
+.comando-titulo {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.85em;
+  opacity: 0.85;
+  margin-bottom: 4px;
+  word-break: break-all;
+}
+
+.comando-saida code {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .bolha .papel {
@@ -209,6 +261,39 @@ body {
   gap: 8px;
 }
 
+/* Seletor de modelos salvos exibido na tela do chat. */
+.barra-perfis {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px var(--espaco) 0;
+}
+
+.barra-perfis select {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.78em;
+  padding: 2px 4px;
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  border: 1px solid var(--vscode-dropdown-border, transparent);
+  border-radius: 4px;
+}
+
+.barra-perfis .btn-status {
+  flex: 0 0 auto;
+}
+
+.barra-perfis .btn-status:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cfg-editando {
+  margin: 0;
+  color: var(--vscode-textLink-foreground);
+}
+
 .btn-status {
   background: none;
   border: none;
@@ -221,6 +306,12 @@ body {
   line-height: 1;
 }
 .btn-status:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground); }
+
+.btn-status.btn-previa {
+  font-size: 0.78em;
+  opacity: 0.85;
+  white-space: nowrap;
+}
 
 /* Painel de histórico */
 .painel-historico {
@@ -350,6 +441,62 @@ body {
 }
 .about-links a:hover { text-decoration: underline; }
 
+/* Projetos (marketing) na página Sobre */
+.about-projetos {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--vscode-widget-border, rgba(127, 127, 127, 0.25));
+}
+
+.about-projetos-titulo {
+  margin: 0 0 4px;
+  font-size: 0.95em;
+}
+
+.about-projetos-intro {
+  margin: 0 0 10px;
+  font-size: 0.82em;
+  color: var(--muted, #888);
+  line-height: 1.45;
+}
+
+.projeto-card {
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, rgba(127, 127, 127, 0.08));
+  border: 1px solid var(--vscode-widget-border, rgba(127, 127, 127, 0.2));
+}
+
+.projeto-nome {
+  font-weight: 600;
+  font-size: 0.9em;
+  margin-bottom: 4px;
+}
+
+.projeto-desc {
+  margin: 0 0 6px;
+  font-size: 0.82em;
+  line-height: 1.45;
+  color: var(--vscode-descriptionForeground, #aaa);
+  white-space: pre-line;
+}
+
+.projeto-link {
+  font-size: 0.8em;
+  color: var(--vscode-textLink-foreground, #5b8cff);
+  text-decoration: none;
+}
+
+.projeto-link:hover {
+  text-decoration: underline;
+}
+
+/* Cabeçalho de painéis sobrepostos (configuração) */
+.painel-cabecalho {
+  margin-bottom: 4px;
+}
+
 .toggle-agente {
   display: inline-flex;
   align-items: center;
@@ -375,7 +522,9 @@ body {
 #entrada {
   flex: 1 1 auto;
   resize: none;
-  max-height: 180px;
+  height: 72px;
+  max-height: 200px;
+  overflow-y: auto;
   font-family: inherit;
   font-size: inherit;
   color: var(--vscode-input-foreground);
@@ -401,6 +550,41 @@ button.primario {
 
 button.primario:hover {
   background: var(--vscode-button-hoverBackground);
+}
+
+/* Botão de áudio (microfone) */
+.botoes-envio {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+
+.btn-audio {
+  background: none;
+  border: 1px solid var(--vscode-widget-border, #555);
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  font-size: 0.95rem;
+  padding: 4px 8px;
+  border-radius: 4px;
+  line-height: 1;
+  min-width: 32px;
+  min-height: 28px;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+.btn-audio:hover { color: var(--vscode-foreground); border-color: var(--vscode-focusBorder, #888); }
+.btn-audio.gravando {
+  color: #fff;
+  background: #f44;
+  border-color: #f44;
+  animation: pulsar-vermelho 0.8s ease-in-out infinite;
+}
+@keyframes pulsar-vermelho {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
 
 button.secundario {
@@ -476,6 +660,40 @@ button.secundario:hover {
 
 .modelo-linha select {
   flex: 1 1 auto;
+}
+
+/* Ditado por voz (microfone) */
+.secao-audio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--vscode-widget-border, rgba(127, 127, 127, 0.25));
+}
+
+.painel-config .secao-audio-titulo {
+  margin-top: 0;
+  font-size: 0.95em;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+
+.secao-audio .dica {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.secao-audio select {
+  min-width: 0;
+}
+
+/* Aviso de que o provedor escolhido não transcreve voz. */
+.secao-audio .audio-aviso {
+  color: var(--vscode-editorWarning-foreground, #e2a03f);
+  border-left: 3px solid var(--vscode-editorWarning-foreground, #e2a03f);
+  padding-left: 8px;
+  font-style: normal;
 }
 
 .btn-atualizar-modelos {
@@ -601,5 +819,74 @@ button.secundario:hover {
 
 .proposta-aplicada {
   border-left-color: var(--vscode-testing-iconPassed, #4caf50);
+}
+
+.proposta-revertida {
+  border-left-color: var(--vscode-descriptionForeground, #888);
+  opacity: 0.75;
+}
+
+/* ----------------------- Alterações da sessão (reverter) ----------------------- */
+
+.item-alteracao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: var(--vscode-editor-background, #1a1a2e);
+  border: 1px solid var(--vscode-widget-border, var(--border, #333));
+}
+
+.item-alteracao-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.item-alteracao-caminho {
+  font-size: 0.85em;
+  font-family: var(--vscode-editor-font-family, monospace);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-alteracao-tipo {
+  font-size: 0.72em;
+  color: var(--vscode-descriptionForeground, #888);
+}
+
+.item-alteracao button {
+  flex: 0 0 auto;
+  font-size: 0.8em;
+  padding: 3px 10px;
+}
+
+.item-alteracao-status {
+  flex: 0 0 auto;
+  font-size: 0.75em;
+  color: var(--vscode-descriptionForeground, #888);
+}
+
+.item-alteracao-vazia {
+  display: block;
+  font-style: italic;
+  color: var(--vscode-descriptionForeground, #888);
+  font-size: 0.85em;
+}
+
+.item-alteracao-revertida {
+  opacity: 0.6;
+}
+
+#btn-alteracoes {
+  white-space: nowrap;
+}
+
+#btn-alteracoes:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 

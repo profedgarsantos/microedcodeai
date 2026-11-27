@@ -19,6 +19,12 @@ export const MODELOS_FALLBACK: Record<ProviderType, string[]> = {
   openai: ["gpt-5.4-mini", "gpt-5.2"],
   anthropic: ["claude-sonnet-4-6", "claude-haiku-4-5"],
   deepseek: ["deepseek-chat", "deepseek-reasoner"],
+  groq: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"],
+  kimi: ["kimi-k2-turbo-preview", "moonshot-v1-128k"],
+  xai: ["grok-4", "grok-3-mini"],
+  mistral: ["mistral-large-latest", "codestral-latest"],
+  gemini: ["gemini-2.5-pro", "gemini-2.5-flash"],
+  openrouter: ["openai/gpt-5", "anthropic/claude-sonnet-4.5"],
   ollama: [],
   "openai-compativel": [],
 };
@@ -81,7 +87,19 @@ async function gravarCacheLocal(modelos: CacheModelos): Promise<void> {
 // ─────────────────────────────────────────────────────────
 
 function completarComFallback(cache: CacheModelos): Record<ProviderType, string[]> {
-  const provedores: ProviderType[] = ["openai", "anthropic", "deepseek", "ollama", "openai-compativel"];
+  const provedores: ProviderType[] = [
+    "openai",
+    "anthropic",
+    "deepseek",
+    "groq",
+    "kimi",
+    "xai",
+    "mistral",
+    "gemini",
+    "openrouter",
+    "ollama",
+    "openai-compativel",
+  ];
   const resultado: Record<string, string[]> = {};
   for (const tipo of provedores) {
     const modelos = cache[tipo];
@@ -306,6 +324,13 @@ async function buscarModelosOnline(
       case "openai":        return await buscarOpenAI(base, apiKey);
       case "anthropic":     return await buscarAnthropic(base, apiKey);
       case "deepseek":      return await buscarDeepSeek(base, apiKey);
+      case "groq":
+      case "kimi":
+      case "xai":
+      case "mistral":
+      case "gemini":
+      case "openrouter":
+        return await buscarOpenAICompativel(base, apiKey);
       case "ollama":        return await buscarOllama(base);
       case "openai-compativel": return await buscarOpenAICompativel(base, apiKey);
     }

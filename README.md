@@ -65,16 +65,16 @@ All extension texts are translated: settings panel, chat, buttons, error message
 ## 📸 Screenshots
 
 ### Chat & Agent Mode
-![Chat with Agent Mode](chat.png)
+![Chat with Agent Mode](https://microed.com.br/microedcodeai/chat.png)
 
 ### Settings Panel
-![Settings Panel](config.png)
+![Settings Panel](https://microed.com.br/microedcodeai/config.png)
 
 ### Conversation History
-![History Panel](history.png)
+![History Panel](https://microed.com.br/microedcodeai/history.png)
 
 ### Unit Test Generation
-![Unit Test Generation](test.png)
+![Unit Test Generation](https://microed.com.br/microedcodeai/test.png)
 
 ## 🤖 Agent Mode
 
@@ -125,8 +125,14 @@ Choose the provider and model in the settings panel.
 - 🟢 **OpenAI**
 - 🟣 **Anthropic / Claude**
 - 🔵 **DeepSeek**
+- ⚡ **Groq**
+- 🌙 **Kimi / Moonshot**
+- ✖️ **xAI / Grok**
+- 🐈 **Mistral**
+- ✨ **Google Gemini** (OpenAI-compatible endpoint)
+- 🔀 **OpenRouter**
 - 🦙 **Ollama** (local)
-- ⚙️ **OpenAI Compatible** — LM Studio, Groq, OpenRouter and other services that follow the OpenAI format
+- ⚙️ **OpenAI Compatible** — LM Studio, Together, vLLM and other services that follow the OpenAI format
 
 With **Ollama**, run models 100% locally — no API key required and, if desired, fully offline.
 

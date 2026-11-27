@@ -1,8 +1,8 @@
 {
   "name": "microedcode-ai",
   "displayName": "%displayName%",
-  "description": "AI chat integrated into VS Code, with Agent Mode that reads, analyzes and writes code. Supports OpenAI, Anthropic, DeepSeek, Ollama and compatible APIs.",
-  "version": "4.0.3",
+  "description": "AI chat integrated into VS Code, with Agent Mode that reads, analyzes and writes code. Supports OpenAI, Anthropic, DeepSeek, Groq, Kimi, xAI, Mistral, Gemini, OpenRouter, Ollama and compatible APIs.",
+  "version": "4.0.4",
   "publisher": "microedsistemas",
   "icon": "logof.png",
   "engines": {
@@ -127,6 +127,12 @@
             "openai",
             "anthropic",
             "deepseek",
+            "groq",
+            "kimi",
+            "xai",
+            "mistral",
+            "gemini",
+            "openrouter",
             "ollama",
             "openai-compativel"
           ],
@@ -134,8 +140,14 @@
             "OpenAI (api.openai.com)",
             "Anthropic (api.anthropic.com)",
             "DeepSeek (api.deepseek.com)",
+            "Groq (api.groq.com)",
+            "Kimi / Moonshot (api.moonshot.ai)",
+            "xAI / Grok (api.x.ai)",
+            "Mistral (api.mistral.ai)",
+            "Google Gemini (endpoint compatível com OpenAI)",
+            "OpenRouter (openrouter.ai)",
             "Ollama (servidor local)",
-            "Qualquer API compatível com OpenAI (LM Studio, Groq, OpenRouter, etc.)"
+            "Qualquer API compatível com OpenAI (LM Studio, Together, vLLM, etc.)"
           ],
           "default": "openai",
           "description": "Provedor de IA usado por padrão."
@@ -173,17 +185,63 @@
           "default": true,
           "description": "Aplicar alterações automaticamente: quando ativado (padrão), a IA altera os arquivos imediatamente no VS Code. Desative para revisar e aprovar cada mudança antes de aplicar."
         },
+        "microedcodeai.previaAutomatica": {
+          "type": "boolean",
+          "default": true,
+          "description": "Abrir a pré-visualização no navegador embutido ao concluir a tarefa, quando houver um arquivo HTML alterado ou uma URL de pré-visualização configurada."
+        },
+        "microedcodeai.previaUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "URL de pré-visualização deste projeto (ex.: http://localhost:5173). Fica salva nas configurações do projeto (.vscode/settings.json) e é detectada automaticamente ao criar projetos com servidor de desenvolvimento (Vite/React, Next, Angular, etc.). Quando preenchida, é aberta no navegador embutido ao concluir cada tarefa."
+        },
+        "microedcodeai.executarComandosAutomaticamente": {
+          "type": "boolean",
+          "default": false,
+          "description": "Executar comandos solicitados pelo agente (npm install, npm run dev, testes) sem pedir confirmação. Comandos de longa duração são iniciados no terminal integrado."
+        },
+        "microedcodeai.microfone": {
+          "type": "string",
+          "default": "",
+          "description": "Índice do microfone usado no ditado por voz. O mais simples é escolher o dispositivo na tela de configurações da extensão. Vazio usa o microfone padrão do sistema."
+        },
+        "microedcodeai.audioModel": {
+          "type": "string",
+          "default": "whisper-1",
+          "description": "Modelo de transcrição de áudio (ex.: whisper-1 na OpenAI, whisper-large-v3 em APIs compatíveis com /audio/transcriptions)."
+        },
         "microedcodeai.idioma": {
           "type": "string",
           "enum": [
             "auto",
             "pt",
-            "en"
+            "en",
+            "es",
+            "fr",
+            "de",
+            "it",
+            "ja",
+            "ko",
+            "zh-CN",
+            "ru",
+            "ar",
+            "hi"
           ],
           "enumDescriptions": [
-            "Detectar automaticamente (português se VS Code estiver em português, inglês caso contrário)",
-            "Português do Brasil",
-            "Inglês"
+            "Detectar automaticamente pelo idioma do VS Code",
+            "Português (Brasil) 🇧🇷",
+            "English (US) 🇺🇸",
+            "Español 🇪🇸",
+            "Français 🇫🇷",
+            "Deutsch 🇩🇪",
+            "Italiano 🇮🇹",
+            "日本語 🇯🇵",
+            "한국어 🇰🇷",
+            "中文 (简体) 🇨🇳",
+            "Русский 🇷🇺",
+            "العربية 🇸🇦 (direita para a esquerda)",
+            "हिन्दी 🇮🇳"
           ],
           "default": "auto",
           "description": "Idioma da interface da extensão. Por padrão, acompanha o idioma do VS Code."

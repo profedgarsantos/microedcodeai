@@ -6,6 +6,12 @@ export type ProviderType =
   | "openai"
   | "anthropic"
   | "deepseek"
+  | "groq"
+  | "kimi"
+  | "xai"
+  | "mistral"
+  | "gemini"
+  | "openrouter"
   | "ollama"
   | "openai-compativel";
 
@@ -34,6 +40,18 @@ export function urlBasePadrao(tipo: ProviderType): string {
       return "https://api.anthropic.com";
     case "deepseek":
       return "https://api.deepseek.com";
+    case "groq":
+      return "https://api.groq.com/openai/v1";
+    case "kimi":
+      return "https://api.moonshot.ai/v1";
+    case "xai":
+      return "https://api.x.ai/v1";
+    case "mistral":
+      return "https://api.mistral.ai/v1";
+    case "gemini":
+      return "https://generativelanguage.googleapis.com/v1beta/openai";
+    case "openrouter":
+      return "https://openrouter.ai/api/v1";
     case "ollama":
       return "http://localhost:11434";
     default:
@@ -43,7 +61,7 @@ export function urlBasePadrao(tipo: ProviderType): string {
 
 /** Indica se o provedor exige uma chave de API. */
 export function exigeChave(tipo: ProviderType): boolean {
-  return tipo === "openai" || tipo === "anthropic" || tipo === "deepseek";
+  return tipo !== "ollama" && tipo !== "openai-compativel";
 }
 
 function normalizarBase(base: string): string {
@@ -59,12 +77,13 @@ export async function streamChat(cfg: StreamConfig): Promise<void> {
   } else if (cfg.providerType === "ollama") {
     await streamOllama(cfg, base);
   } else {
-    // openai, deepseek e openai-compativel usam o mesmo formato (ChatCompletions).
+    // OpenAI, DeepSeek, Groq, Kimi, xAI, Mistral, Gemini, OpenRouter e
+    // "openai-compativel" usam o mesmo formato (Chat Completions).
     await streamOpenAI(cfg, base);
   }
 }
 
-/** Lê o corpo da resposta linha a linha, chamando o handler para cada linha. */
+/** Lê o corpo da resposta linha a linha (sem timeout — o cancelamento é manual). */
 async function lerLinhas(
   resp: Response,
   onLinha: (linha: string) => void

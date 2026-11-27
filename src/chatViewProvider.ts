@@ -1,4 +1,8 @@
 import * as vscode from "vscode";
+import { spawn } from "child_process";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 import {
   ChatMessage,
   ProviderType,
@@ -13,6 +17,7 @@ import {
   contextoEditor,
   executarAcaoLeitura,
   extrairAcoes,
+  extrairAcoesMarkdown,
   lerConteudoAtual,
   lerHistoricoSalvo,
   lerUltimaConversa,
@@ -20,10 +25,45 @@ import {
   apagarHistorico,
   promptAgente,
   removerBlocosAcao,
+  restaurarArquivo,
+  PreviaAoVivo,
   ConversaHistorico,
+  ResultadoAcao,
 } from "./agente";
-import { t, traducoesWebview, idiomaAtivo, definirIdioma, Idioma } from "./i18n";
+import {
+  t,
+  traducoesWebview,
+  idiomaAtivo,
+  definirIdioma,
+  normalizarIdioma,
+  codigoLangHtml,
+  idiomaRtl,
+  IDIOMAS,
+} from "./i18n";
 import { cacheCompleto, atualizarModelosProvider } from "./modelos";
+import {
+  abrirPreviaDeArquivo,
+  abrirUrlNoNavegador,
+  detectarPreviaDoProjeto,
+} from "./previaServidor";
+import {
+  providerSuportaTranscricao,
+  capturaDisponivel,
+  listarMicrofones,
+  iniciarGravacao,
+  finalizarGravacao,
+  transcreverAudio,
+  codigoTranscricao,
+  Gravacao,
+} from "./ditado";
+import {
+  PerfilIa,
+  lerPerfis,
+  registrarPerfil,
+  excluirPerfil,
+  identidadePerfil,
+} from "./perfis";
+import { RegistroAlteracoes } from "./alteracoes";
 
 interface ConfiguracaoAtual {
   providerType: ProviderType;
@@ -33,11 +73,61 @@ interface ConfiguracaoAtual {
   systemPrompt: string;
   modoAgente: boolean;
   aplicarAutomaticamente: boolean;
+  previaAutomatica: boolean;
+  previaUrl: string;
+  executarComandosAutomaticamente: boolean;
   chaveDefinida: boolean;
+  microfone: string;
+  audioModel: string;
+  perfis: PerfilIa[];
+  perfilAtivoId: string;
 }
 
-// Limite de iterações do loop do agente, para evitar laços infinitos.
-const MAX_ITERACOES_AGENTE = 8;
+let _canalDebugAgente: vscode.OutputChannel | undefined;
+const TIMEOUT_COMANDO_SEGUNDOS = 300;
+const LIMITE_SAIDA_COMANDO = 20_000;
+
+/** Chaves i18n das descrições curtas dos projetos exibidos na página Sobre. */
+type ChaveProjeto =
+  | "projEnsaiaDesc"
+  | "projQrmobDesc"
+  | "projSportsmanagerDesc"
+  | "projAipromptsDesc"
+  | "projSonoraDesc"
+  | "projEllymeetDesc"
+  | "projCupidinDesc"
+  | "projCodesaiDesc"
+  | "projAskmybaseDesc"
+  | "projPlanosDesc";
+
+/**
+ * Portfólio da Microed Sistemas, espelhando a seção "Nossos Sites e
+ * Plataformas" do projeto microed-site.
+ */
+const PROJETOS_MARKETING: { nome: string; url: string; chave: ChaveProjeto }[] = [
+  { nome: "ensaIA", url: "https://ensaia.app.br", chave: "projEnsaiaDesc" },
+  { nome: "QRMob", url: "https://qrmob.com.br", chave: "projQrmobDesc" },
+  { nome: "SportsManager", url: "https://sportsmanager.app.br/", chave: "projSportsmanagerDesc" },
+  { nome: "AI Prompts", url: "https://aiprompts.top", chave: "projAipromptsDesc" },
+  { nome: "Sonora IA", url: "https://sonora-ia.com.br", chave: "projSonoraDesc" },
+  { nome: "ellymeet", url: "https://ellymeet.com", chave: "projEllymeetDesc" },
+  { nome: "CUPIDIN", url: "https://cupidin.com.br", chave: "projCupidinDesc" },
+  { nome: "MicroedCode AI", url: "https://microed.com.br/microedcodeai", chave: "projCodesaiDesc" },
+  { nome: "AskMyBase", url: "https://microed.com.br/askmybase", chave: "projAskmybaseDesc" },
+  { nome: "BaixarPlanos", url: "https://www.microed.com.br/planosdeaulas", chave: "projPlanosDesc" },
+];
+function registrarDebugAgente(msg: string): void {
+  if (!_canalDebugAgente) {
+    _canalDebugAgente = vscode.window.createOutputChannel("Microed CodeAI (debug agente)");
+  }
+  _canalDebugAgente.appendLine(`[${new Date().toISOString()}] ${msg}`);
+}
+
+function caminhoArquivoAtivo(): string | undefined {
+  return vscode.window.activeTextEditor
+    ? vscode.workspace.asRelativePath(vscode.window.activeTextEditor.document.uri, false)
+    : undefined;
+}
 
 /** Provedor da view de chat exibida no painel lateral do VS Code. */
 export class ChatViewProvider implements vscode.WebviewViewProvider {
@@ -50,6 +140,25 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private propostas = new Map<string, Acao>();
   private anteriores = new Map<string, string>();
   private contadorProposta = 0;
+  // Prévia ao vivo: grava o arquivo durante o streaming e abre a aba do editor.
+  private previa?: PreviaAoVivo;
+  private originaisAoVivo?: Map<string, string>;
+  // Evita disparar uma nova tarefa enquanto a anterior ainda está em execução.
+  private tarefaEmAndamento = false;
+  // Fila de mensagens enviadas durante uma execução — rodam em sequência.
+  private filaMensagens: { id: string; texto: string; avisada: boolean }[] = [];
+  private contadorFila = 0;
+  private drenandoFila = false;
+  // Arquivos alterados na tarefa atual (usado pela pré-visualização).
+  private arquivosTarefa = new Set<string>();
+  // Conteúdo anterior das alterações da sessão, para permitir reverter.
+  private alteracoes = new RegistroAlteracoes();
+  // Falso quando a última tarefa foi interrompida ou falhou.
+  private tarefaConcluidaOk = true;
+  // Gravação de voz em andamento para o ditado por IA.
+  private gravacao?: Gravacao;
+  // Evita iniciar duas capturas enquanto o microfone ainda está abrindo.
+  private preparandoDitado = false;
 
   constructor(
     private readonly contexto: vscode.ExtensionContext,
@@ -79,6 +188,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.idConversaAtual = undefined;
     this.propostas.clear();
     this.anteriores.clear();
+    this.previa = undefined;
+    this.originaisAoVivo = undefined;
+    this.filaMensagens = [];
+    this.arquivosTarefa.clear();
     this.view?.webview.postMessage({ tipo: "limparTela" });
   }
 
@@ -121,12 +234,62 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       case "salvarConfig":
         await this.salvarConfig(msg.dados);
         break;
-      case "enviar":
-        await this.enviarMensagem(String(msg.texto ?? ""));
+      case "aplicarPerfil":
+        await this.aplicarPerfil(String(msg.id ?? ""));
         break;
+      case "excluirPerfil":
+        await this.removerPerfil(String(msg.id ?? ""));
+        break;
+      case "enviar":
+        // Enfileira (ou executa, se estiver livre) a mensagem.
+        this.receberMensagem(String(msg.texto ?? ""));
+        break;
+      case "cancelarNaFila": {
+        const id = String(msg.id ?? "");
+        const antes = this.filaMensagens.length;
+        this.filaMensagens = this.filaMensagens.filter((i) => i.id !== id);
+        if (this.filaMensagens.length !== antes) {
+          this.view?.webview.postMessage({ tipo: "filaItemCancelado", id });
+        }
+        break;
+      }
       case "parar":
         this.controladorAtual?.abort();
+        this.cancelarFila();
         break;
+      case "abrirPrevia": {
+        const configPrevia = await this.lerConfig();
+        // Antes de abrir, tenta detectar o servidor do projeto aberto.
+        const detectadaAgora = await this.salvarPreviaDetectada();
+        if (detectadaAgora) {
+          configPrevia.previaUrl = detectadaAgora;
+        }
+        await this.abrirPreviaDaTarefa(configPrevia, true);
+        break;
+      }
+      case "listarMicrofones":
+        await this.enviarMicrofones();
+        break;
+      case "iniciarDitado":
+        await this.iniciarDitado();
+        break;
+      case "pararDitado":
+        await this.pararDitado();
+        break;
+      case "abrirPreviaArquivo": {
+        const caminho = String(msg.caminho ?? "");
+        if (/\.html?$/i.test(caminho)) {
+          try {
+            await abrirPreviaDeArquivo(caminho);
+          } catch (e: any) {
+            this.view?.webview.postMessage({
+              tipo: "aviso",
+              texto: t("previewFailed", e?.message ?? String(e)),
+            });
+          }
+        }
+        break;
+      }
       case "alternarModoAgente":
         await vscode.workspace
           .getConfiguration("microedcodeai")
@@ -138,6 +301,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         break;
       case "rejeitarProposta":
         this.propostas.delete(String(msg.id ?? ""));
+        break;
+      case "reverterAlteracao":
+        await this.reverterAlteracao(String(msg.id ?? ""));
+        break;
+      case "reverterTodasAlteracoes":
+        await this.reverterTodasAlteracoes();
         break;
       case "verDiff":
         await this.verDiff(String(msg.id ?? ""));
@@ -151,7 +320,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         this.novaConversa();
         break;
       case "alterarIdioma": {
-        const novoIdioma = String(msg.idioma ?? "pt") as Idioma;
+        const novoIdioma = normalizarIdioma(String(msg.idioma ?? ""));
+        if (!novoIdioma) {
+          break;
+        }
         definirIdioma(novoIdioma, this.contexto);
         // Envia o system prompt padrão traduzido diretamente (não via lerConfig)
         const systemPromptPadrao = t("defaultSystemPrompt");
@@ -160,6 +332,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
           idioma: novoIdioma,
           i18n: traducoesWebview(),
           systemPromptPadrao,
+          langHtml: codigoLangHtml(novoIdioma),
+          rtl: idiomaRtl(novoIdioma),
         });
         break;
       }
@@ -238,22 +412,91 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       return;
     }
     try {
+      const anterior =
+        this.anteriores.get(id) ?? (await lerConteudoAtual(acao.caminho));
       await aplicarEscrita(acao.caminho, acao.conteudo ?? "");
+      const alteracaoId = this.alteracoes.registrar(
+        acao.caminho,
+        anterior,
+        acao.conteudo ?? ""
+      );
       this.propostas.delete(id);
       this.anteriores.delete(id);
       this.view?.webview.postMessage({
         tipo: "propostaAplicada",
         id,
         caminho: acao.caminho,
+        alteracaoId,
       });
+      this.enviarAlteracoes();
       this.historico.push({
         role: "user",
         content: t("historyUserApplied", acao.caminho),
       });
+      // Mantém a pré-visualização disponível para o botão/abertura automática.
+      this.arquivosTarefa.add(acao.caminho);
+      const config = await this.lerConfig();
+      if (config.previaAutomatica) {
+        void this.abrirPreviaDaTarefa(config);
+      }
     } catch (e: any) {
       this.view?.webview.postMessage({
         tipo: "erro",
         texto: t("errorApply", acao.caminho, e?.message ?? String(e)),
+      });
+    }
+  }
+
+  /** Envia ao webview o resumo das alterações da sessão (para o painel). */
+  private enviarAlteracoes(): void {
+    this.view?.webview.postMessage({
+      tipo: "alteracoes",
+      itens: this.alteracoes.resumo(),
+      pendentes: this.alteracoes.pendentes(),
+    });
+  }
+
+  /** Reverte uma alteração específica, restaurando o conteúdo anterior. */
+  private async reverterAlteracao(id: string): Promise<void> {
+    try {
+      const resultado = await this.alteracoes.reverter(id);
+      if (!resultado) {
+        return;
+      }
+      if (resultado.ids.length > 0) {
+        this.view?.webview.postMessage({
+          tipo: "alteracoesRevertidas",
+          ids: resultado.ids,
+          caminhos: [resultado.caminho],
+        });
+        this.avisar(t("changesRevertDone", resultado.caminho));
+      }
+      this.enviarAlteracoes();
+    } catch (e: any) {
+      this.view?.webview.postMessage({
+        tipo: "aviso",
+        texto: t("changesRevertFailed", e?.message ?? String(e)),
+      });
+    }
+  }
+
+  /** Reverte todas as alterações pendentes da sessão. */
+  private async reverterTodasAlteracoes(): Promise<void> {
+    try {
+      const resultado = await this.alteracoes.reverterTodas();
+      if (resultado.ids.length > 0) {
+        this.view?.webview.postMessage({
+          tipo: "alteracoesRevertidas",
+          ids: resultado.ids,
+          caminhos: resultado.caminhos,
+        });
+        this.avisar(t("changesRevertAllDone", String(resultado.caminhos.length)));
+      }
+      this.enviarAlteracoes();
+    } catch (e: any) {
+      this.view?.webview.postMessage({
+        tipo: "aviso",
+        texto: t("changesRevertFailed", e?.message ?? String(e)),
       });
     }
   }
@@ -289,16 +532,30 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private async lerConfig(): Promise<ConfiguracaoAtual> {
     const cfg = vscode.workspace.getConfiguration("microedcodeai");
     const providerType = cfg.get<ProviderType>("providerType", "openai");
+    const model = cfg.get<string>("model", "gpt-5.4-mini");
+    const baseUrl = cfg.get<string>("baseUrl", "");
     const chave = await this.contexto.secrets.get(this.chaveSecreta(providerType));
+    const perfis = lerPerfis(this.contexto);
+    const identidadeAtual = identidadePerfil({ providerType, model, baseUrl });
     return {
       providerType,
-      model: cfg.get<string>("model", "gpt-5.4-mini"),
-      baseUrl: cfg.get<string>("baseUrl", ""),
+      model,
+      baseUrl,
       temperature: cfg.get<number>("temperature", 0.7),
       systemPrompt: cfg.get<string>("systemPrompt", "") || t("defaultSystemPrompt"),
       modoAgente: cfg.get<boolean>("modoAgente", true),
       aplicarAutomaticamente: cfg.get<boolean>("aplicarAutomaticamente", true),
+      previaAutomatica: cfg.get<boolean>("previaAutomatica", true),
+      previaUrl: (cfg.get<string>("previaUrl", "") || "").trim(),
+      executarComandosAutomaticamente: cfg.get<boolean>(
+        "executarComandosAutomaticamente",
+        false
+      ),
       chaveDefinida: !!chave,
+      microfone: cfg.get<string>("microfone", "") || "",
+      audioModel: cfg.get<string>("audioModel", "whisper-1") || "whisper-1",
+      perfis,
+      perfilAtivoId: perfis.find((item) => identidadePerfil(item) === identidadeAtual)?.id ?? "",
     };
   }
 
@@ -317,6 +574,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     });
     // Carrega a última conversa automaticamente (se houver)
     this.carregarUltimaConversa();
+    // Alterações da sessão que ainda podem ser revertidas.
+    this.enviarAlteracoes();
+    // Lista de microfones para a configuração de ditado (em background).
+    void this.enviarMicrofones();
     // Em background: tenta buscar do JSON público para atualizar a lista
     this.atualizarModelosEmBackground(config.providerType);
   }
@@ -393,11 +654,47 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         vscode.ConfigurationTarget.Global
       );
     }
+    if (typeof dados.previaAutomatica === "boolean") {
+      await cfg.update(
+        "previaAutomatica",
+        dados.previaAutomatica,
+        vscode.ConfigurationTarget.Global
+      );
+    }
+    if (typeof dados.previaUrl === "string") {
+      await this.salvarPreviaUrlDoProjeto(dados.previaUrl.trim());
+    }
+    if (typeof dados.executarComandosAutomaticamente === "boolean") {
+      await cfg.update(
+        "executarComandosAutomaticamente",
+        dados.executarComandosAutomaticamente,
+        vscode.ConfigurationTarget.Global
+      );
+    }
+    if (typeof dados.microfone === "string") {
+      await cfg.update("microfone", dados.microfone.trim(), vscode.ConfigurationTarget.Global);
+    }
+    if (typeof dados.audioModel === "string" && dados.audioModel.trim()) {
+      await cfg.update("audioModel", dados.audioModel.trim(), vscode.ConfigurationTarget.Global);
+    }
 
     const chave = typeof dados.apiKey === "string" ? dados.apiKey.trim() : "";
     if (chave.length > 0) {
       await this.contexto.secrets.store(this.chaveSecreta(tipo), chave);
     }
+
+    // Editando um modelo salvo: remove a versão antiga antes de gravar a nova.
+    const perfilAnterior = String(dados?.perfilId ?? "");
+    if (perfilAnterior) {
+      await excluirPerfil(this.contexto, perfilAnterior);
+    }
+
+    // Guarda provedor + modelo + URL para poder reaproveitar depois.
+    await registrarPerfil(this.contexto, {
+      providerType: tipo,
+      model: String(dados.model ?? ""),
+      baseUrl: String(dados.baseUrl ?? ""),
+    });
 
     await this.enviarConfig();
     this.view?.webview.postMessage({
@@ -406,7 +703,449 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     });
   }
 
-  private async enviarMensagem(texto: string): Promise<void> {
+  /** Aplica um modelo salvo (provedor, modelo e URL base) e recarrega a tela. */
+  private async aplicarPerfil(id: string): Promise<void> {
+    const perfil = lerPerfis(this.contexto).find((item) => item.id === id);
+    if (!perfil) {
+      return;
+    }
+    const cfg = vscode.workspace.getConfiguration("microedcodeai");
+    await cfg.update("providerType", perfil.providerType, vscode.ConfigurationTarget.Global);
+    await cfg.update("model", perfil.model, vscode.ConfigurationTarget.Global);
+    await cfg.update("baseUrl", perfil.baseUrl, vscode.ConfigurationTarget.Global);
+    await registrarPerfil(this.contexto, perfil);
+    await this.enviarConfig();
+    this.view?.webview.postMessage({
+      tipo: "info",
+      texto: t("profileApplied", `${this.nomeProvider(perfil.providerType)} · ${perfil.model}`),
+    });
+  }
+
+  /** Remove um modelo salvo da lista. */
+  private async removerPerfil(id: string): Promise<void> {
+    if (!id) {
+      return;
+    }
+    await excluirPerfil(this.contexto, id);
+    await this.enviarConfig();
+  }
+
+  /** Publica no webview a lista de microfones disponíveis e o suporte ao ditado. */
+  private async enviarMicrofones(): Promise<void> {
+    const config = await this.lerConfig();
+    const dispositivos = await listarMicrofones();
+    const selecionado = dispositivos.some((item) => String(item.indice) === config.microfone)
+      ? config.microfone
+      : "";
+    this.view?.webview.postMessage({
+      tipo: "microfones",
+      dispositivos,
+      capturaDisponivel: capturaDisponivel(),
+      selecionado,
+      providerSuporta: providerSuportaTranscricao(config.providerType),
+    });
+  }
+
+  /** Aviso pontual exibido no chat. */
+  private avisar(texto: string): void {
+    this.view?.webview.postMessage({ tipo: "aviso", texto });
+  }
+
+  /**
+   * Aviso do ditado: além da linha no chat, mostra uma notificação nativa do
+   * VS Code — o chat pode estar rolado e o usuário não perceberia o motivo de
+   * o microfone não gravar.
+   */
+  private avisarDitado(texto: string, oferecerConfiguracao = false): void {
+    this.avisar(texto);
+    const botoes = oferecerConfiguracao ? [t("audioOpenSettings")] : [];
+    void vscode.window.showWarningMessage(texto, ...botoes).then((escolha) => {
+      if (escolha) {
+        this.abrirConfiguracoes();
+      }
+    });
+  }
+
+  /** Nome traduzido do provedor (usado nos avisos de ditado). */
+  private nomeProvider(tipo: ProviderType): string {
+    switch (tipo) {
+      case "openai":
+        return t("providerOpenai");
+      case "anthropic":
+        return t("providerAnthropic");
+      case "deepseek":
+        return t("providerDeepseek");
+      case "groq":
+        return t("providerGroq");
+      case "kimi":
+        return t("providerKimi");
+      case "xai":
+        return t("providerXai");
+      case "mistral":
+        return t("providerMistral");
+      case "gemini":
+        return t("providerGemini");
+      case "openrouter":
+        return t("providerOpenRouter");
+      case "ollama":
+        return t("providerOllama");
+      default:
+        return t("providerCompativel");
+    }
+  }
+
+  /** Inicia a gravação de voz (ou para, se já estiver gravando). */
+  private async iniciarDitado(): Promise<void> {
+    if (this.gravacao) {
+      await this.pararDitado();
+      return;
+    }
+    if (this.preparandoDitado) {
+      return;
+    }
+    const config = await this.lerConfig();
+    if (!providerSuportaTranscricao(config.providerType)) {
+      this.avisarDitado(
+        t("audioProviderUnsupported", this.nomeProvider(config.providerType)),
+        true
+      );
+      return;
+    }
+    if (config.providerType === "openai-compativel" && !config.baseUrl.trim()) {
+      this.avisarDitado(t("audioNeedBaseUrl"), true);
+      return;
+    }
+    const chave = await this.contexto.secrets.get(this.chaveSecreta(config.providerType));
+    if (!chave) {
+      this.avisarDitado(t("audioNeedKey"), true);
+      return;
+    }
+    if (!capturaDisponivel()) {
+      this.avisarDitado(t("audioWindowsOnly"));
+      return;
+    }
+
+    // Vazio = microfone padrão do sistema (waveIn usa -1 para WAVE_MAPPER).
+    const indice = config.microfone.trim() === "" ? -1 : Number.parseInt(config.microfone, 10);
+    const arquivo = path.join(os.tmpdir(), `microedcodeai-ditado-${Date.now()}.wav`);
+
+    this.preparandoDitado = true;
+    this.view?.webview.postMessage({ tipo: "ditadoEstado", estado: "preparando" });
+    try {
+      const gravacao = await iniciarGravacao(Number.isInteger(indice) ? indice : -1, arquivo);
+      this.gravacao = gravacao;
+      this.view?.webview.postMessage({ tipo: "ditadoEstado", estado: "gravando" });
+    } catch (erro: any) {
+      this.avisarDitado(t("audioError", erro?.message ?? String(erro)));
+      this.view?.webview.postMessage({ tipo: "ditadoEstado", estado: "ocioso" });
+    } finally {
+      this.preparandoDitado = false;
+    }
+  }
+
+  /** Para a gravação, transcreve o áudio e devolve o texto ao campo do chat. */
+  private async pararDitado(): Promise<void> {
+    const gravacao = this.gravacao;
+    if (!gravacao) {
+      this.view?.webview.postMessage({ tipo: "ditadoEstado", estado: "ocioso" });
+      return;
+    }
+    this.gravacao = undefined;
+    this.view?.webview.postMessage({ tipo: "ditadoEstado", estado: "transcrevendo" });
+
+    const config = await this.lerConfig();
+    const chave = (await this.contexto.secrets.get(this.chaveSecreta(config.providerType))) ?? "";
+    try {
+      const arquivo = await finalizarGravacao(gravacao);
+      if (!arquivo) {
+        this.avisar(t("audioNoAudio"));
+        return;
+      }
+      const texto = await transcreverAudio({
+        arquivo,
+        apiKey: chave,
+        baseUrl: config.baseUrl.trim() || urlBasePadrao(config.providerType),
+        model: config.audioModel,
+        idioma: codigoTranscricao(idiomaAtivo()),
+      });
+      if (!texto) {
+        this.avisar(t("audioEmptyResult"));
+        return;
+      }
+      this.view?.webview.postMessage({ tipo: "ditadoTexto", texto });
+    } catch (erro: any) {
+      this.avisar(t("audioError", erro?.message ?? String(erro)));
+    } finally {
+      try {
+        fs.unlinkSync(gravacao.arquivo);
+      } catch {
+        /* arquivo já removido */
+      }
+      this.view?.webview.postMessage({ tipo: "ditadoEstado", estado: "ocioso" });
+    }
+  }
+
+  /** Recebe uma mensagem do chat: executa agora ou coloca na fila. */
+  private receberMensagem(texto: string): void {
+    const conteudo = texto.trim();
+    if (conteudo.length === 0) {
+      return;
+    }
+    const id = `f${++this.contadorFila}`;
+    const ocupado = this.tarefaEmAndamento || this.drenandoFila;
+    this.filaMensagens.push({ id, texto: conteudo, avisada: ocupado });
+    if (ocupado) {
+      this.view?.webview.postMessage({
+        tipo: "mensagemNaFila",
+        id,
+        texto: conteudo,
+      });
+    }
+    void this.drenarFila();
+  }
+
+  /** Executa as mensagens da fila em sequência (uma após a outra). */
+  private async drenarFila(): Promise<void> {
+    if (this.drenandoFila) {
+      return;
+    }
+    this.drenandoFila = true;
+    try {
+      while (!this.tarefaEmAndamento && this.filaMensagens.length > 0) {
+        const item = this.filaMensagens.shift()!;
+        this.view?.webview.postMessage({ tipo: "filaIniciada", id: item.id });
+        // Se a mensagem já foi exibida como "na fila", não duplica a bolha.
+        await this.enviarMensagem(item.texto, !item.avisada);
+      }
+    } finally {
+      this.drenandoFila = false;
+    }
+  }
+
+  /** Cancela todas as mensagens que ainda estão na fila. */
+  private cancelarFila(): void {
+    if (this.filaMensagens.length === 0) {
+      return;
+    }
+    const ids = this.filaMensagens.map((i) => i.id);
+    this.filaMensagens = [];
+    for (const id of ids) {
+      this.view?.webview.postMessage({ tipo: "filaItemCancelado", id });
+    }
+  }
+
+  /**
+   * Grava a URL de pré-visualização nas configurações do projeto aberto
+   * (`.vscode/settings.json`). O valor global antigo é removido para não
+   * vazar de um projeto para outro.
+   */
+  private async salvarPreviaUrlDoProjeto(url: string): Promise<void> {
+    const pastas = vscode.workspace.workspaceFolders;
+    const pasta = pastas?.[0];
+    if (!pasta) {
+      await vscode.workspace
+        .getConfiguration("microedcodeai")
+        .update("previaUrl", url, vscode.ConfigurationTarget.Global);
+      return;
+    }
+    const alvo =
+      pastas!.length > 1
+        ? vscode.ConfigurationTarget.WorkspaceFolder
+        : vscode.ConfigurationTarget.Workspace;
+    await vscode.workspace
+      .getConfiguration("microedcodeai", pasta.uri)
+      .update("previaUrl", url, alvo);
+    const global = vscode.workspace.getConfiguration("microedcodeai");
+    if (global.inspect<string>("previaUrl")?.globalValue !== undefined) {
+      await global.update("previaUrl", undefined, vscode.ConfigurationTarget.Global);
+    }
+  }
+
+  /**
+   * Detecta o servidor de desenvolvimento do projeto (Vite/React, Next,
+   * Angular, Vue, Astro...) e salva a URL nas configurações do projeto quando
+   * ainda não houver uma definida pelo usuário.
+   */
+  private async salvarPreviaDetectada(): Promise<string | undefined> {
+    const pasta = vscode.workspace.workspaceFolders?.[0];
+    if (!pasta) {
+      return undefined;
+    }
+    const cfg = vscode.workspace.getConfiguration("microedcodeai", pasta.uri);
+    const info = cfg.inspect<string>("previaUrl");
+    const definida = info?.workspaceFolderValue ?? info?.workspaceValue;
+    if (typeof definida === "string" && definida.trim()) {
+      return definida.trim();
+    }
+    // Configuração global antiga: migra para este projeto em vez de vazar
+    // para todos os outros.
+    if (typeof info?.globalValue === "string" && info.globalValue.trim()) {
+      const herdada = info.globalValue.trim();
+      await this.salvarPreviaUrlDoProjeto(herdada);
+      return herdada;
+    }
+    const detectada = detectarPreviaDoProjeto(this.arquivosTarefa);
+    if (!detectada) {
+      return undefined;
+    }
+    await this.salvarPreviaUrlDoProjeto(detectada);
+    this.avisar(t("previewUrlDetected", detectada));
+    return detectada;
+  }
+
+  /**
+   * Abre a pré-visualização no navegador embutido: a URL configurada (projetos
+   * com servidor próprio) ou o último HTML alterado na tarefa.
+   */
+  private async abrirPreviaDaTarefa(
+    config: ConfiguracaoAtual,
+    manual = false
+  ): Promise<void> {
+    try {
+      if (config.previaUrl) {
+        await abrirUrlNoNavegador(config.previaUrl);
+        return;
+      }
+      const html = this.arquivoHtmlDaTarefa();
+      if (html) {
+        await abrirPreviaDeArquivo(html);
+        return;
+      }
+      if (manual) {
+        this.view?.webview.postMessage({ tipo: "aviso", texto: t("previewNoTarget") });
+      }
+    } catch (e: any) {
+      this.view?.webview.postMessage({
+        tipo: "aviso",
+        texto: t("previewFailed", e?.message ?? String(e)),
+      });
+    }
+  }
+
+  private arquivoHtmlDaTarefa(): string | undefined {
+    const htmls = [...this.arquivosTarefa].filter((c) => /\.html?$/i.test(c));
+    if (htmls.length === 0) {
+      return undefined;
+    }
+    // Prefere index.html; senão, o último HTML alterado.
+    return (
+      htmls.find((c) => /(^|[\\/])index\.html?$/i.test(c)) ??
+      htmls[htmls.length - 1]
+    );
+  }
+
+  /** Comandos que ficam rodando (dev server, watch) vão para o terminal integrado. */
+  private comandoDeLongaDuracao(comando: string): boolean {
+    return (
+      /\b(npm|yarn|pnpm|bun)\s+(run\s+)?(dev|start|serve|watch|preview)\b/i.test(comando) ||
+      /\b(vite|next\s+dev|nuxt\s+dev|ng\s+serve|flask\s+run|uvicorn|dotnet\s+(run|watch)|nodemon)\b/i.test(comando)
+    );
+  }
+
+  private pastaProjeto(): string | undefined {
+    const pasta = vscode.workspace.workspaceFolders?.[0];
+    return pasta && pasta.uri.scheme === "file" ? pasta.uri.fsPath : undefined;
+  }
+
+  /** Executa um comando solicitado pelo modelo (com confirmação, por padrão). */
+  private async executarComando(
+    acao: Acao,
+    config: ConfiguracaoAtual
+  ): Promise<ResultadoAcao> {
+    const comando = (acao.comando ?? "").trim();
+    if (comando.length === 0) {
+      return { acao: "exec", ok: false, saida: t("execEmpty") };
+    }
+    const pasta = this.pastaProjeto();
+    if (!pasta) {
+      return { acao: "exec", ok: false, saida: t("execNoWorkspace") };
+    }
+
+    if (!config.executarComandosAutomaticamente) {
+      const escolha = await vscode.window.showWarningMessage(
+        t("execConfirm", comando),
+        { modal: true },
+        t("execRun")
+      );
+      if (escolha !== t("execRun")) {
+        return { acao: "exec", ok: false, saida: t("execCancelledByUser") };
+      }
+    }
+
+    // Servidores/watch: terminal integrado, visível e controlável pelo usuário.
+    if (this.comandoDeLongaDuracao(comando)) {
+      const terminal = vscode.window.createTerminal({
+        name: "Microed CodeAI",
+        cwd: pasta,
+      });
+      terminal.show(true);
+      terminal.sendText(comando, true);
+      return { acao: "exec", ok: true, saida: t("execStarted", comando) };
+    }
+
+    return new Promise<ResultadoAcao>((resolver) => {
+      const sinal = this.controladorAtual?.signal;
+      let saida = "";
+      let finalizado = false;
+
+      const filho = spawn(comando, {
+        cwd: pasta,
+        shell: true,
+        windowsHide: true,
+      });
+
+      const encerrar = (codigo: number | null, extra = ""): void => {
+        if (finalizado) {
+          return;
+        }
+        finalizado = true;
+        clearTimeout(temporizador);
+        sinal?.removeEventListener("abort", abortar);
+        const texto = (saida + (extra ? `\n${extra}` : "")).trim();
+        resolver({
+          acao: "exec",
+          ok: codigo === 0,
+          saida: texto.length > 0 ? texto : t("wvNoOutput"),
+        });
+      };
+
+      const abortar = (): void => {
+        try {
+          filho.kill();
+        } catch {
+          /* já encerrado */
+        }
+        encerrar(null, t("execCancelledByUser"));
+      };
+
+      const temporizador = setTimeout(() => {
+        try {
+          filho.kill();
+        } catch {
+          /* já encerrado */
+        }
+        encerrar(
+          null,
+          t("execTimeout", String(TIMEOUT_COMANDO_SEGUNDOS))
+        );
+      }, TIMEOUT_COMANDO_SEGUNDOS * 1000);
+
+      sinal?.addEventListener("abort", abortar, { once: true });
+
+      const acumular = (pedaco: Buffer): void => {
+        if (saida.length > LIMITE_SAIDA_COMANDO) {
+          return;
+        }
+        saida += pedaco.toString("utf8");
+      };
+      filho.stdout?.on("data", acumular);
+      filho.stderr?.on("data", acumular);
+      filho.on("error", (e) => encerrar(null, e.message));
+      filho.on("close", (codigo) => encerrar(codigo));
+    });
+  }
+
+  private async enviarMensagem(texto: string, avisar = true): Promise<void> {
     const conteudo = texto.trim();
     if (conteudo.length === 0) {
       return;
@@ -416,6 +1155,10 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     const apiKey = await this.validarEObterChave(config);
     if (apiKey === null) {
       return;
+    }
+
+    if (avisar) {
+      this.view?.webview.postMessage({ tipo: "mensagemUsuario", texto: conteudo });
     }
 
     this.idConversaAtual = await anexarMensagemHistorico(this.idConversaAtual, "usuario", conteudo);
@@ -432,6 +1175,9 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   }
 
   public async gerarTesteUnitario(): Promise<void> {
+    if (this.tarefaEmAndamento) {
+      return;
+    }
     const editor = vscode.window.activeTextEditor;
     if (!editor) {
       vscode.window.showWarningMessage(t("unitTestNoFile"));
@@ -503,12 +1249,36 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     apiKey: string | undefined,
     entrada: string
   ): Promise<void> {
+    this.previa = undefined;
+    this.originaisAoVivo = undefined;
+    this.arquivosTarefa.clear();
+    this.tarefaConcluidaOk = true;
     this.historico.push({ role: "user", content: entrada });
     this.controladorAtual = new AbortController();
+    this.tarefaEmAndamento = true;
+    // Bloqueia o envio no chat até a operação inteira terminar (todos os rounds).
+    this.view?.webview.postMessage({ tipo: "inicioTarefa" });
     try {
       await this.executarConversa(config, apiKey);
     } finally {
       this.controladorAtual = undefined;
+      this.previa = undefined;
+      this.tarefaEmAndamento = false;
+      this.view?.webview.postMessage({ tipo: "fimTarefa" });
+      // Pré-visualização automática: HTML alterado ou URL de servidor do projeto.
+      if (this.tarefaConcluidaOk) {
+        // Projeto com dev server criado/aberto: salva a URL nas configurações
+        // do projeto para as próximas tarefas já abrirem a prévia correta.
+        const detectada = await this.salvarPreviaDetectada();
+        if (detectada) {
+          config.previaUrl = detectada;
+        }
+      }
+      if (this.tarefaConcluidaOk && config.previaAutomatica) {
+        void this.abrirPreviaDaTarefa(config);
+      }
+      // Se houver mensagens na fila, inicia a próxima automaticamente.
+      void this.drenarFila();
     }
   }
 
@@ -523,15 +1293,92 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
   }
 
+  /** Executa uma única rodada (stream + salva no histórico). Retorna a resposta ou undefined. */
+  private async executarPassoAgente(
+    config: ConfiguracaoAtual,
+    apiKey: string | undefined
+  ): Promise<string | undefined> {
+    const mensagens: ChatMessage[] = [];
+    const sistema = config.modoAgente ? promptAgente() : config.systemPrompt;
+    if (sistema && sistema.trim().length > 0) {
+      mensagens.push({ role: "system", content: sistema });
+    }
+    mensagens.push(...this.historico);
+
+    const resposta = await this.streamarResposta(config, apiKey, mensagens);
+    if (resposta === undefined) {
+      return undefined;
+    }
+
+    const respostaLimpa = removerBlocosAcao(resposta, true);
+    this.historico.push({ role: "assistant", content: respostaLimpa });
+    await anexarMensagemHistorico(this.idConversaAtual, "assistente", respostaLimpa);
+    return resposta; // retorna original para parsing de ações
+  }
+
+  private configLoopProvider(tipo: string): { maxRodadas: number; maxCharsLeitura: number } {
+    switch (tipo) {
+      case "anthropic":
+        return { maxRodadas: 6, maxCharsLeitura: 12000 };
+      case "ollama":
+        return { maxRodadas: 5, maxCharsLeitura: 4000 };
+      case "deepseek":
+      case "openai":
+      case "openai-compativel":
+      default:
+        return { maxRodadas: 8, maxCharsLeitura: 8000 };
+    }
+  }
+
+  /** Mensagem enviada ao modelo após gravar arquivos: pede comandos pendentes. */
+  private mensagemPosEscrita(caminhos: string[], jaExecutou: boolean): string {
+    const lista = caminhos.length > 0 ? caminhos.map(c => `- ${c}`).join("\n") : "- (sem caminho informado)";
+    const pendente = jaExecutou
+      ? "Os comandos desta resposta já foram executados."
+      : "Nenhum comando foi executado nesta resposta.";
+    return [
+      "Arquivos gravados com sucesso:",
+      lista,
+      "",
+      pendente,
+      'Se a tarefa exigir comandos (ex.: instalar dependências, rodar build/testes), solicite agora usando {"acao": "exec", "comando": "..."}.',
+      'Se a tarefa estiver concluída, responda apenas: CONCLUÍDO.',
+    ].join("\n");
+  }
+
+  /** Executa comandos do agente em sequência e devolve os resultados formatados. */
+  private async executarAcoesComando(
+    execs: Acao[],
+    config: ConfiguracaoAtual,
+    limiteChars: number
+  ): Promise<string[]> {
+    const partes: string[] = [];
+    for (const acao of execs) {
+      this.view?.webview.postMessage({ tipo: "acao", texto: this.rotuloAcao(acao) });
+      const r = await this.executarComando(acao, config);
+      this.view?.webview.postMessage({
+        tipo: "comandoResultado",
+        comando: acao.comando ?? "",
+        ok: r.ok,
+        saida: r.saida,
+      });
+      const saida = r.saida.length > limiteChars
+        ? r.saida.substring(0, limiteChars) + "\n... (truncado)"
+        : r.saida;
+      partes.push(`### Resultado de exec (${acao.comando ?? ""})\n${r.ok ? "" : "[ERRO] "}${saida}`);
+      registrarDebugAgente(`[AGENTE] comando: ${acao.comando} ok=${r.ok}`);
+    }
+    return partes;
+  }
+
   private async executarConversa(
     config: ConfiguracaoAtual,
     apiKey: string | undefined
   ): Promise<void> {
-    for (let iter = 0; iter < MAX_ITERACOES_AGENTE; iter++) {
+    // Modo chat normal (sem agente)
+    if (!config.modoAgente) {
       const mensagens: ChatMessage[] = [];
-      const sistema = config.modoAgente
-        ? promptAgente()
-        : config.systemPrompt;
+      const sistema = config.systemPrompt;
       if (sistema && sistema.trim().length > 0) {
         mensagens.push({ role: "system", content: sistema });
       }
@@ -543,49 +1390,131 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       }
       this.historico.push({ role: "assistant", content: resposta });
       await anexarMensagemHistorico(this.idConversaAtual, "assistente", removerBlocosAcao(resposta));
-
-      if (!config.modoAgente) {
-        return;
-      }
-
-      const acoes = extrairAcoes(resposta);
-      if (acoes.length === 0) {
-        return;
-      }
-
-      const escritas = acoes.filter((a) => a.acao === "escrever");
-      const leituras = acoes.filter((a) => a.acao !== "escrever");
-
-      for (const escrita of escritas) {
-        await this.registrarProposta(escrita, config.aplicarAutomaticamente);
-      }
-
-      if (leituras.length === 0) {
-        return;
-      }
-
-      const partes: string[] = [];
-      for (const leitura of leituras) {
-        this.view?.webview.postMessage({
-          tipo: "acao",
-          texto: this.rotuloAcao(leitura),
-        });
-        const r = await executarAcaoLeitura(leitura);
-        const cabecalho = r.caminho ? `${r.acao} (${r.caminho})` : r.acao;
-        partes.push(
-          t("backendResult", cabecalho) + "\n" + (r.ok ? "" : "[ERRO] ") + r.saida
-        );
-      }
-      this.historico.push({
-        role: "user",
-        content: t("backendContinue", partes.join("\n\n")),
-      });
+      return;
     }
 
-    this.view?.webview.postMessage({
-      tipo: "info",
-      texto: t("agentMaxSteps"),
-    });
+    // ── Modo agente: loop de ações até implementar (limite por provedor) ──
+    const { maxRodadas, maxCharsLeitura: MAX_CHARS_LEITURA } =
+      this.configLoopProvider(config.providerType);
+
+    // Prévia ao vivo: no modo automático, o código é gravado no arquivo
+    // conforme chega (streaming) e a aba do editor é aberta para acompanhar.
+    this.previa = new PreviaAoVivo(config.aplicarAutomaticamente);
+
+    // Se o modelo só descrever o plano, cobramos a implementação uma vez.
+    let cobrouImplementacao = false;
+    // Indica se a rodada anterior executou leituras/comandos.
+    let houveAcao = false;
+    // Após a primeira rodada com escritas, damos uma chance para o modelo
+    // solicitar comandos pendentes (ex.: npm install). Só uma vez.
+    let seguiuPosEscrita = false;
+
+    for (let rodada = 1; rodada <= maxRodadas; rodada++) {
+      if (this.controladorAtual?.signal.aborted) {
+        return;
+      }
+      if (rodada > 1) {
+        this.previa?.reiniciar();
+      }
+
+      const resposta = await this.executarPassoAgente(config, apiKey);
+      await this.previa?.concluir();
+      this.originaisAoVivo = this.previa?.originais();
+      if (!resposta) {
+        return;
+      }
+
+      // 1) Blocos markdown com caminho (formato universal de escrita)
+      const acoesMd = extrairAcoesMarkdown(resposta);
+      if (acoesMd.length > 0) {
+        for (const a of acoesMd) {
+          await this.registrarProposta(a, config.aplicarAutomaticamente);
+        }
+        const execsMd = extrairAcoes(resposta).filter(a => a.acao === "exec");
+        if (execsMd.length > 0) {
+          await this.executarAcoesComando(execsMd, config, MAX_CHARS_LEITURA);
+        }
+        registrarDebugAgente(`[AGENTE] r${rodada} md: ${acoesMd.length} bloco(s)`);
+        // Arquivos gravados: damos uma chance para o modelo rodar comandos
+        // pendentes (ex.: npm install) antes de encerrar a tarefa.
+        if (!seguiuPosEscrita) {
+          seguiuPosEscrita = true;
+          const caminhos = acoesMd.map(a => a.caminho ?? "").filter(Boolean);
+          this.historico.push({
+            role: "user",
+            content: this.mensagemPosEscrita(caminhos, execsMd.length > 0),
+          });
+          continue;
+        }
+        return;
+      }
+
+      // 2) Ações forge:acao
+      const acoesForge = extrairAcoes(resposta);
+      const escritas = acoesForge.filter(a => a.acao === "escrever");
+      const execs = acoesForge.filter(a => a.acao === "exec");
+      const leituras = acoesForge.filter(
+        a => a.acao !== "escrever" && a.acao !== "exec"
+      );
+
+      if (escritas.length > 0) {
+        for (const a of escritas) {
+          await this.registrarProposta(a, config.aplicarAutomaticamente);
+        }
+        // Comandos pedidos na mesma resposta (ex.: criar arquivos + npm install).
+        if (execs.length > 0) {
+          await this.executarAcoesComando(execs, config, MAX_CHARS_LEITURA);
+        }
+        registrarDebugAgente(`[AGENTE] r${rodada} forge: ${escritas.length} escrita(s)`);
+        if (!seguiuPosEscrita) {
+          seguiuPosEscrita = true;
+          const caminhos = escritas.map(a => a.caminho ?? "").filter(Boolean);
+          this.historico.push({
+            role: "user",
+            content: this.mensagemPosEscrita(caminhos, execs.length > 0),
+          });
+          continue;
+        }
+        return;
+      }
+
+      // 3) Executa comandos e leituras e devolve os resultados ao modelo
+      if (execs.length > 0 || leituras.length > 0) {
+        houveAcao = true;
+        const partes = await this.executarAcoesComando(
+          execs,
+          config,
+          MAX_CHARS_LEITURA
+        );
+        for (const acao of leituras) {
+          this.view?.webview.postMessage({ tipo: "acao", texto: this.rotuloAcao(acao) });
+          const r = await executarAcaoLeitura(acao);
+          const cabecalho = r.caminho ? `${r.acao} (${r.caminho})` : r.acao;
+          const saida = r.saida.length > MAX_CHARS_LEITURA
+            ? r.saida.substring(0, MAX_CHARS_LEITURA) + "\n... (truncado)"
+            : r.saida;
+          partes.push(`### Resultado de ${cabecalho}\n${r.ok ? "" : "[ERRO] "}${saida}`);
+          registrarDebugAgente(`[AGENTE] leitura: ${r.acao} ok=${r.ok}`);
+        }
+        this.historico.push({
+          role: "user",
+          content: `${partes.join("\n\n")}\n\nContinue a tarefa. Se precisar, leia mais arquivos ou execute comandos com {"acao": "exec", "comando": "..."}. Quando terminar, escreva cada arquivo em bloco markdown com caminho:\n\`\`\`cs:src/Arquivo.cs\n<código completo>\n\`\`\``,
+        });
+        continue;
+      }
+
+      // Nenhuma ação: se o modelo só descreveu o plano, cobra a implementação.
+      if (!houveAcao && !cobrouImplementacao) {
+        cobrouImplementacao = true;
+        this.historico.push({
+          role: "user",
+          content: "AGORA IMPLEMENTE o código. Escreva cada arquivo modificado em bloco markdown com o caminho:\n\n```linguagem:src/Arquivo.ext\n<código completo>\n```",
+        });
+        continue;
+      }
+      return;
+    }
+    registrarDebugAgente(`[AGENTE] limite de ${maxRodadas} rodadas atingido`);
   }
 
   private rotuloAcao(acao: Acao): string {
@@ -600,6 +1529,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         return acao.caminho
           ? t("agentDiagnosticsOf", acao.caminho) + "\u2026"
           : t("agentDiagnostics") + "\u2026";
+      case "exec":
+        return t("agentRunningCommand", acao.comando ?? "") + "\u2026";
       default:
         return t("agentExecuting", acao.acao) + "\u2026";
     }
@@ -614,14 +1545,22 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
     const id = `p${++this.contadorProposta}`;
     this.propostas.set(id, acao);
-    const atual = await lerConteudoAtual(acao.caminho);
+    // Se a prévia ao vivo já gravou o arquivo, o "antes" é o conteúdo original.
+    const originalAoVivo = this.originaisAoVivo?.get(acao.caminho);
+    const atual = originalAoVivo ?? (await lerConteudoAtual(acao.caminho));
     this.anteriores.set(id, atual);
     const novo = atual.length === 0;
 
     if (aplicarAuto) {
       try {
-        await aplicarEscrita(acao.caminho, acao.conteudo);
+        await aplicarEscrita(acao.caminho, acao.conteudo, originalAoVivo);
+        const alteracaoId = this.alteracoes.registrar(
+          acao.caminho,
+          atual,
+          acao.conteudo
+        );
         this.propostas.delete(id);
+        this.arquivosTarefa.add(acao.caminho);
         this.view?.webview.postMessage({
           tipo: "proposta",
           id,
@@ -629,7 +1568,9 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
           descricao: acao.descricao ?? "",
           novo,
           aplicada: true,
+          alteracaoId,
         });
+        this.enviarAlteracoes();
         this.historico.push({
           role: "user",
           content: novo
@@ -637,6 +1578,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
             : t("historyFileUpdated", acao.caminho),
         });
       } catch (e: any) {
+        // Desfaz a gravação ao vivo para não deixar conteúdo inválido no disco.
+        this.tarefaConcluidaOk = false;
+        if (originalAoVivo !== undefined) {
+          await restaurarArquivo(acao.caminho, originalAoVivo);
+        }
         this.view?.webview.postMessage({
           tipo: "erro",
           texto: t("errorApply", acao.caminho, e?.message ?? String(e)),
@@ -653,6 +1599,18 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       novo,
       aplicada: false,
     });
+  }
+
+  /** Descarta a prévia ao vivo (aborto/erro): volta os arquivos ao original. */
+  private async descartarPrevia(): Promise<void> {
+    const previa = this.previa;
+    this.previa = undefined;
+    this.originaisAoVivo = undefined;
+    // Aborto/erro: não abre a pré-visualização ao final.
+    this.tarefaConcluidaOk = false;
+    if (previa) {
+      await previa.restaurar();
+    }
   }
 
   private async streamarResposta(
@@ -673,12 +1631,14 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         signal: this.controladorAtual?.signal,
         onChunk: (pedaco) => {
           respostaCompleta += pedaco;
+          this.previa?.alimentar(pedaco);
           this.view?.webview.postMessage({ tipo: "pedaco", texto: pedaco });
         },
       });
       this.view?.webview.postMessage({ tipo: "fimResposta" });
       return respostaCompleta;
     } catch (erro: any) {
+      await this.descartarPrevia();
       if (erro?.name === "AbortError") {
         if (respostaCompleta.length > 0) {
           this.historico.push({ role: "assistant", content: respostaCompleta });
@@ -697,6 +1657,17 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
   }
 
+  /** Cards dos projetos da Microed para a página Sobre. */
+  private htmlProjetos(): string {
+    return PROJETOS_MARKETING.map(
+      (p) => `          <div class="projeto-card">
+            <div class="projeto-nome">${p.nome}</div>
+            <p class="projeto-desc" data-i18n="${p.chave}">${t(p.chave)}</p>
+            <a class="projeto-link" href="#" data-url="${p.url}" data-i18n="aboutProjectsCta">${t("aboutProjectsCta")}</a>
+          </div>`
+    ).join("\n");
+  }
+
   // ----------------------- HTML -----------------------
 
   private gerarHtml(webview: vscode.Webview): string {
@@ -710,10 +1681,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       vscode.Uri.joinPath(this.uriExtensao, "media", "logof.png")
     );
     const nonce = gerarNonce();
-    const lang = idiomaAtivo() === "pt" ? "pt-BR" : "en";
+    const lang = codigoLangHtml();
+    const dir = idiomaRtl() ? "rtl" : "ltr";
 
     return /* html */ `<!DOCTYPE html>
-<html lang="${lang}">
+<html lang="${lang}" dir="${dir}">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; font-src ${webview.cspSource};" />
@@ -723,19 +1695,35 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 </head>
 <body>
   <div id="painel-config" class="painel-config oculto">
-    <h2 data-i18n="configTitle">${t("configTitle")}</h2>
+    <div class="historico-cabecalho painel-cabecalho">
+      <span class="historico-titulo" data-i18n="configTitle">${t("configTitle")}</span>
+      <button id="btn-fechar-config" class="btn-fechar-historico" data-i18n="historyBack">${t("historyBack")}</button>
+    </div>
+
+    <p id="cfg-editando" class="dica cfg-editando oculto"></p>
 
     <label for="sel-idioma" data-i18n="configLanguage">${t("configLanguage")}</label>
     <select id="sel-idioma" class="sel-idioma-config">
-      <option value="pt">Português</option>
-      <option value="en">English</option>
+${IDIOMAS.map((i) => `      <option value="${i.code}">${i.flag} ${i.label}</option>`).join("\n")}
     </select>
+
+    <label for="cfg-perfil" data-i18n="profileSavedLabel">${t("profileSavedLabel")}</label>
+    <div class="modelo-linha">
+      <select id="cfg-perfil"></select>
+      <button id="btn-excluir-perfil" class="btn-atualizar-modelos" title="${t("profileDeleteTooltip")}" data-i18n-title="profileDeleteTooltip" disabled>🗑</button>
+    </div>
 
     <label for="cfg-provider" data-i18n="configProvider">${t("configProvider")}</label>
     <select id="cfg-provider">
       <option value="openai" data-i18n="providerOpenai">${t("providerOpenai")}</option>
       <option value="anthropic" data-i18n="providerAnthropic">${t("providerAnthropic")}</option>
       <option value="deepseek" data-i18n="providerDeepseek">${t("providerDeepseek")}</option>
+      <option value="groq" data-i18n="providerGroq">${t("providerGroq")}</option>
+      <option value="kimi" data-i18n="providerKimi">${t("providerKimi")}</option>
+      <option value="xai" data-i18n="providerXai">${t("providerXai")}</option>
+      <option value="mistral" data-i18n="providerMistral">${t("providerMistral")}</option>
+      <option value="gemini" data-i18n="providerGemini">${t("providerGemini")}</option>
+      <option value="openrouter" data-i18n="providerOpenRouter">${t("providerOpenRouter")}</option>
       <option value="ollama" data-i18n="providerOllama">${t("providerOllama")}</option>
       <option value="openai-compativel" data-i18n="providerCompativel">${t("providerCompativel")}</option>
     </select>
@@ -764,6 +1752,35 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       <input id="cfg-aplicar-auto" type="checkbox" />
       <span data-i18n="configApplyAuto">${t("configApplyAuto")}</span>
     </label>
+
+    <label class="check-config" title="${t("configPreviewAutoTooltip")}" data-i18n-title="configPreviewAutoTooltip">
+      <input id="cfg-previa-auto" type="checkbox" />
+      <span data-i18n="configPreviewAuto">${t("configPreviewAuto")}</span>
+    </label>
+
+    <label for="cfg-previa-url" data-i18n="configPreviewUrl">${t("configPreviewUrl")}</label>
+    <input id="cfg-previa-url" placeholder="${t("configPreviewUrlPlaceholder")}" data-i18n-placeholder="configPreviewUrlPlaceholder" />
+
+    <label class="check-config" title="${t("configExecAutoTooltip")}" data-i18n-title="configExecAutoTooltip">
+      <input id="cfg-exec-auto" type="checkbox" />
+      <span data-i18n="configExecAuto">${t("configExecAuto")}</span>
+    </label>
+
+    <div class="secao-audio">
+      <label class="secao-audio-titulo" data-i18n="audioConfigTitle">${t("audioConfigTitle")}</label>
+      <p class="dica" data-i18n="audioProviderNotice">${t("audioProviderNotice")}</p>
+      <p id="audio-aviso" class="dica audio-aviso oculto"></p>
+
+      <label for="cfg-microfone" data-i18n="audioMicLabel">${t("audioMicLabel")}</label>
+      <div class="modelo-linha">
+        <select id="cfg-microfone"></select>
+        <button id="btn-atualizar-microfones" class="btn-atualizar-modelos" title="${t("audioRefreshMics")}" data-i18n-title="audioRefreshMics">🔄</button>
+      </div>
+
+      <label for="cfg-audio-modelo" data-i18n="audioModelLabel">${t("audioModelLabel")}</label>
+      <input id="cfg-audio-modelo" placeholder="whisper-1" />
+      <span class="dica" data-i18n="audioModelHint">${t("audioModelHint")}</span>
+    </div>
 
     <div class="acoes-config">
       <button id="btn-salvar" class="primario" data-i18n="configSave">${t("configSave")}</button>
@@ -799,7 +1816,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     <div id="painel-about" class="painel-about oculto">
       <div class="historico-cabecalho">
         <span class="historico-titulo" data-i18n="aboutTitle">${t("aboutTitle")}</span>
-        <button id="btn-fechar-about" class="btn-fechar-historico" data-i18n="aboutBack">${t("aboutBack")}</button>
+        <button id="btn-fechar-about" class="btn-fechar-historico" data-i18n="historyBack">${t("historyBack")}</button>
       </div>
       <div class="about-conteudo">
         <div class="about-logo"><img src="${uriLogo}" alt="Microed CodeAI" width="64" height="64" /></div>
@@ -815,6 +1832,23 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
           <a href="#" data-url="https://microed.com.br/microedcodeai">microed.com.br/microedcodeai</a>
           <a href="#" data-url="https://marketplace.visualstudio.com/items?itemName=microedsistemas.microedcode-ai">VS Code Marketplace</a>
         </div>
+        <div class="about-projetos">
+          <h3 class="about-projetos-titulo" data-i18n="aboutProjectsTitle">${t("aboutProjectsTitle")}</h3>
+          <p class="about-projetos-intro" data-i18n="aboutProjectsIntro">${t("aboutProjectsIntro")}</p>
+          ${this.htmlProjetos()}
+        </div>
+      </div>
+    </div>
+
+    <!-- Painel de alterações da sessão (reverter) -->
+    <div id="painel-alteracoes" class="painel-historico oculto">
+      <div class="historico-cabecalho">
+        <span class="historico-titulo" data-i18n="changesTitle">${t("changesTitle")}</span>
+        <button id="btn-fechar-alteracoes" class="btn-fechar-historico" data-i18n="historyBack">${t("historyBack")}</button>
+      </div>
+      <div id="lista-alteracoes" class="lista-historico"></div>
+      <div class="historico-rodape">
+        <button id="btn-reverter-tudo" class="btn-apagar-historico" data-i18n="changesRevertAll">${t("changesRevertAll")}</button>
       </div>
     </div>
 
@@ -826,9 +1860,17 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       </div>
     </div>
 
+    <div class="barra-perfis">
+      <select id="chat-perfil" title="${t("profileSavedLabel")}" data-i18n-title="profileSavedLabel"></select>
+      <button id="btn-editar-perfil-chat" class="btn-status" title="${t("profileEditTooltip")}" data-i18n-title="profileEditTooltip" disabled>✏</button>
+      <button id="btn-excluir-perfil-chat" class="btn-status" title="${t("profileDeleteTooltip")}" data-i18n-title="profileDeleteTooltip" disabled>🗑</button>
+    </div>
+
     <div class="barra-status">
       <span id="status-modelo" class="status-modelo"></span>
       <div class="barra-status-direita">
+        <button id="btn-previa" class="btn-status btn-previa" title="${t("previewTooltip")}" data-i18n-title="previewTooltip">🌐 <span data-i18n="previewButton">${t("previewButton")}</span></button>
+        <button id="btn-alteracoes" class="btn-status oculto" title="${t("changesTooltip")}" data-i18n-title="changesTooltip">↩<span id="alteracoes-contador"></span></button>
         <button id="btn-historico" class="btn-status" title="${t("historyToggleTooltip")}" data-i18n-title="historyToggleTooltip">📋</button>
         <button id="btn-about" class="btn-status" title="Sobre / About">ℹ</button>
         <label class="toggle-agente" title="${t("chatAgentTooltip")}" data-i18n-title="chatAgentTooltip">
@@ -840,6 +1882,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
     <div class="area-entrada">
       <textarea id="entrada" rows="1" placeholder="${t("chatPlaceholder")}" data-i18n-placeholder="chatPlaceholder"></textarea>
+      <button id="btn-audio" class="btn-audio" title="${t("audioButton")}" data-i18n-title="audioButton">🎤</button>
       <button id="btn-enviar" class="primario" title="${t("chatSend")}" data-i18n-title="chatSend" data-i18n="chatSend">${t("chatSend")}</button>
       <button id="btn-parar" class="secundario oculto" title="${t("chatStop")}" data-i18n-title="chatStop" data-i18n="chatStop">${t("chatStop")}</button>
     </div>

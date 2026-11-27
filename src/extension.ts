@@ -2,11 +2,18 @@ import * as vscode from "vscode";
 import { ChatViewProvider } from "./chatViewProvider";
 import { ProviderType } from "./providers";
 import { t, inicializarIdioma } from "./i18n";
+import { pararServidorPrevia } from "./previaServidor";
 
 const TIPOS_PROVEDOR: ProviderType[] = [
   "openai",
   "anthropic",
   "deepseek",
+  "groq",
+  "kimi",
+  "xai",
+  "mistral",
+  "gemini",
+  "openrouter",
   "ollama",
   "openai-compativel",
 ];
@@ -49,5 +56,5 @@ export function activate(contexto: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {
-  // Nada a limpar.
+  pararServidorPrevia();
 }
