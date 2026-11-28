@@ -43,13 +43,14 @@
       background: rgba(11, 15, 23, 0.7);
       border-bottom: 1px solid var(--border);
     }
-    .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
     .brand img { width: 30px; height: 30px; border-radius: 7px; }
     .brand .dot { color: var(--accent); }
-    .nav-links { display: flex; gap: 22px; font-size: 0.92rem; color: var(--muted); }
+    .nav-links { display: flex; gap: 18px; font-size: 0.9rem; color: var(--muted); min-width: 0; }
+    .nav-links a { white-space: nowrap; }
     .nav-links a:hover { color: var(--fg); }
-    @media (max-width: 980px) { .nav-links { display: none; } }
+    @media (max-width: 1120px) { .nav-links { display: none; } }
 
     /* Language switch */
     .lang-switch {
@@ -78,7 +79,7 @@
     .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 40px var(--accent-glow); }
     .btn-ghost { background: transparent; border-color: var(--border); color: var(--fg); }
     .btn-ghost:hover { border-color: var(--accent); color: #fff; }
-    .btn-sm { padding: 9px 16px; font-size: 0.88rem; }
+    .btn-sm { padding: 9px 16px; font-size: 0.88rem; white-space: nowrap; flex-shrink: 0; }
 
     /* Hero */
     .hero { padding: 80px 0 60px; text-align: center; }
@@ -206,6 +207,106 @@
     }
     footer .brand { justify-content: center; margin-bottom: 12px; color: var(--fg); }
     footer a.site { color: var(--accent); }
+
+    /* Contact form */
+    .contact-card {
+      max-width: 720px; margin: 0 auto; padding: 26px;
+      background: linear-gradient(180deg, var(--card), var(--bg-soft));
+      border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .contact-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+    .field input, .field textarea {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 13px; color: var(--fg); font: inherit; font-size: 0.95rem; outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .field input:focus, .field textarea:focus {
+      border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91, 140, 255, .18);
+    }
+    .field textarea { min-height: 140px; resize: vertical; }
+    .contact-honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .contact-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 20px; }
+    .contact-note { margin: 0; font-size: 0.82rem; color: var(--muted); }
+    .contact-status { display: none; margin: 14px 0 0; font-size: 0.9rem; }
+    .contact-status.ok { display: block; color: var(--ok); }
+    .contact-status.err { display: block; color: #f87171; }
+
+    /* Seção Sobre: ecossistema de aplicações da Microed */
+    .app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .app-card { display: block; padding: 20px; text-decoration: none; color: inherit; }
+    .app-card h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 1.05rem; }
+    .app-card h3 .go { font-size: 0.76rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
+    .app-card p { font-size: 0.9rem; line-height: 1.55; }
+    .app-card:hover .go { text-decoration: underline; }
+
+    /* Menu hambúrguer (mobile) */
+    .nav-toggle {
+      display: none; align-items: center; justify-content: center; flex-direction: column; gap: 4px;
+      width: 38px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 9px;
+      background: transparent; color: var(--fg); cursor: pointer; flex-shrink: 0;
+    }
+    .nav-toggle span {
+      display: block; width: 16px; height: 2px; border-radius: 2px; background: currentColor;
+      transition: transform .18s ease, opacity .18s ease;
+    }
+    .nav-toggle[aria-expanded="true"] span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+    .nav-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+    .nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+    .nav-drawer {
+      display: none; position: absolute; left: 0; right: 0; top: 100%;
+      background: rgba(11, 15, 23, 0.98); border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+    .nav-drawer.open { display: block; }
+    .nav-drawer .wrap { display: flex; flex-direction: column; padding: 8px 16px 18px; }
+    .nav-drawer a:not(.btn) {
+      padding: 13px 2px; color: var(--fg); font-size: 1rem;
+      border-bottom: 1px solid rgba(35, 48, 71, 0.6);
+    }
+    .nav-drawer a.btn { margin-top: 14px; justify-content: center; }
+    @media (max-width: 1120px) {
+      .nav-links { display: none; }
+      .nav-toggle { display: inline-flex; }
+    }
+    @media (max-width: 720px) { .nav .btn-sm { display: none; } }
+
+    /* Responsivo */
+    img, svg, video { max-width: 100%; height: auto; }
+    @media (max-width: 900px) {
+      .grid, .steps, .screen-grid, .contact-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .wrap { padding: 0 16px; }
+      .nav-inner { gap: 8px; height: 58px; }
+      .brand { gap: 8px; }
+      .brand img { width: 26px; height: 26px; }
+      .brand span { font-size: 0.95rem; }
+      .lang-switch { margin-left: 2px; }
+      .lang-switch button { padding: 5px 8px; font-size: 0.72rem; }
+      .btn-sm { padding: 8px 12px; font-size: 0.8rem; }
+      .hero { padding: 52px 0 40px; }
+      .hero .logo-big { width: 72px; height: 72px; border-radius: 18px; margin-bottom: 18px; }
+      .hero h1 { font-size: clamp(1.75rem, 7.5vw, 2.4rem); }
+      .hero p.lead { font-size: 1rem; margin-bottom: 26px; }
+      .btn { padding: 12px 18px; font-size: 0.92rem; }
+      section { padding: 46px 0; }
+      .section-head { margin-bottom: 30px; }
+      .section-head p { font-size: 0.98rem; }
+      .card { padding: 20px; }
+      .panel-body { font-size: 0.8rem; }
+      .cta { padding: 34px 18px; border-radius: 18px; }
+      .contact-card { padding: 20px; }
+      .contact-foot { flex-direction: column; align-items: stretch; }
+      .contact-foot .btn { justify-content: center; }
+      .faq details { padding: 4px 16px; }
+      footer { padding: 30px 0; margin-top: 28px; }
+    }
+    @media (max-width: 400px) {
+      .brand span { display: none; }
+      .btn-sm { padding: 7px 10px; font-size: 0.75rem; }
+    }
   </style>
 </head>
 <body>
@@ -219,12 +320,11 @@
       <nav class="nav-links">
         <a href="#recursos"    data-pt="Recursos" data-en="Features">Recursos</a>
         <a href="#novidades"   data-pt="Novidades" data-en="What's new">Novidades</a>
-        <a href="#screenshots" data-pt="Screenshots" data-en="Screenshots">Screenshots</a>
         <a href="#idiomas"     data-pt="Idiomas" data-en="Languages">Idiomas</a>
-        <a href="#agente"      data-pt="Modo Agente" data-en="Agent Mode">Modo Agente</a>
         <a href="#provedores"  data-pt="Provedores" data-en="Providers">Provedores</a>
-        <a href="#instalar"    data-pt="Instalação" data-en="Installation">Instalação</a>
+        <a href="#sobre"       data-pt="Sobre" data-en="About">Sobre</a>
         <a href="#faq"         data-pt="FAQ" data-en="FAQ">FAQ</a>
+        <a href="#contato"     data-pt="Contato" data-en="Contact">Contato</a>
       </nav>
       <div class="lang-switch">
         <button data-lang="pt" class="active" title="Português">PT</button>
@@ -232,7 +332,24 @@
       </div>
       <a class="btn btn-primary btn-sm" href="https://marketplace.visualstudio.com/items?itemName=microedsistemas.microedcode-ai" target="_blank" rel="noopener"
         data-pt="Instalar agora" data-en="Install now">Instalar agora</a>
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Abrir menu" aria-controls="nav-drawer" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
     </div>
+
+    <nav class="nav-drawer" id="nav-drawer">
+      <div class="wrap">
+        <a href="#recursos"   data-pt="Recursos" data-en="Features">Recursos</a>
+        <a href="#novidades"  data-pt="Novidades" data-en="What's new">Novidades</a>
+        <a href="#idiomas"    data-pt="Idiomas" data-en="Languages">Idiomas</a>
+        <a href="#provedores" data-pt="Provedores" data-en="Providers">Provedores</a>
+        <a href="#sobre"      data-pt="Sobre" data-en="About">Sobre</a>
+        <a href="#faq"        data-pt="FAQ" data-en="FAQ">FAQ</a>
+        <a href="#contato"    data-pt="Contato" data-en="Contact">Contato</a>
+        <a class="btn btn-primary" href="https://marketplace.visualstudio.com/items?itemName=microedsistemas.microedcode-ai" target="_blank" rel="noopener"
+           data-pt="Instalar agora" data-en="Install now">Instalar agora</a>
+      </div>
+    </nav>
   </header>
 
   <a id="topo"></a>
@@ -682,6 +799,71 @@
     </div>
   </section>
 
+  <section id="sobre">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow" data-pt="Sobre" data-en="About">Sobre</div>
+        <h2 data-pt="Sobre a Microed" data-en="About Microed">Sobre a Microed</h2>
+        <p data-pt="A Microed Sistemas desenvolve sistemas e aplicações web com inteligência artificial. Além do Microed CodeAI, este é o ecossistema de produtos próprios:"
+           data-en="Microed Sistemas builds software and web applications with artificial intelligence. Beyond Microed CodeAI, this is the family of products we run:">A Microed Sistemas desenvolve sistemas e aplicações web com inteligência artificial. Além do Microed CodeAI, este é o ecossistema de produtos próprios:</p>
+      </div>
+
+      <div class="app-grid">
+        <a class="card app-card" href="https://ensaia.app.br" target="_blank" rel="noopener">
+          <h3>ensaIA <span class="go" data-pt="Visitar ↗" data-en="Visit ↗">Visitar ↗</span></h3>
+          <p data-pt="Ensaio oral com dois avaliadores de IA — entrevista, concurso ou defesa de TCC — com nota de 0 a 10 e o que ajustar."
+             data-en="Speaking practice with two AI evaluators — job interview, public exam or thesis defense — with a 0–10 score and what to fix.">Ensaio oral com dois avaliadores de IA — entrevista, concurso ou defesa de TCC — com nota de 0 a 10 e o que ajustar.</p>
+        </a>
+        <a class="card app-card" href="https://qrmob.com.br" target="_blank" rel="noopener">
+          <h3>QRMob <span class="go" data-pt="Visitar ↗" data-en="Visit ↗">Visitar ↗</span></h3>
+          <p data-pt="Placa de imóvel com QR code: quem escaneia vê fotos, localização e preço e fala direto com o proprietário."
+             data-en="Property sign with a QR code: scanning shows photos, location and price, and connects straight to the owner.">Placa de imóvel com QR code: quem escaneia vê fotos, localização e preço e fala direto com o proprietário.</p>
+        </a>
+        <a class="card app-card" href="https://sportsmanager.app.br/" target="_blank" rel="noopener">
+          <h3>SportsManager <span class="go" data-pt="Visitar ↗" data-en="Visit ↗">Visitar ↗</span></h3>
+          <p data-pt="Gestão de campeonatos: ligas, copas com chaveamento, súmulas, escalações, classificação e artilharia."
+             data-en="Championship management: leagues, knockout cups, match reports, lineups, standings and top scorers.">Gestão de campeonatos: ligas, copas com chaveamento, súmulas, escalações, classificação e artilharia.</p>
+        </a>
+        <a class="card app-card" href="https://aiprompts.top" target="_blank" rel="noopener">
+          <h3>AI Prompts <span class="go" data-pt="Visitar ↗" data-en="Visit ↗">Visitar ↗</span></h3>
+          <p data-pt="Gere prompts a partir de imagens, vídeos e texto, com galeria pública e ferramentas avançadas de IA."
+             data-en="Generate prompts from images, videos and text, with a public gallery and advanced AI tools.">Gere prompts a partir de imagens, vídeos e texto, com galeria pública e ferramentas avançadas de IA.</p>
+        </a>
+        <a class="card app-card" href="https://sonora-ia.com.br" target="_blank" rel="noopener">
+          <h3>Sonora IA <span class="go" data-pt="Visitar ↗" data-en="Visit ↗">Visitar ↗</span></h3>
+          <p data-pt="Músicas personalizadas com IA: nome, homenagem e estilo — do pop ao lo-fi — com a voz ideal."
+             data-en="Personalized AI songs: name, tribute and style — from pop to lo-fi — with the ideal voice.">Músicas personalizadas com IA: nome, homenagem e estilo — do pop ao lo-fi — com a voz ideal.</p>
+        </a>
+        <a class="card app-card" href="https://ellymeet.com" target="_blank" rel="noopener">
+          <h3>ellymeet <span class="go" data-pt="Visitar ↗" data-en="Visit ↗">Visitar ↗</span></h3>
+          <p data-pt="Videoconferência com tradução de voz em tempo real: cada participante fala e ouve no próprio idioma."
+             data-en="Video meetings with real-time voice translation: everyone speaks and hears in their own language.">Videoconferência com tradução de voz em tempo real: cada participante fala e ouve no próprio idioma.</p>
+        </a>
+        <a class="card app-card" href="https://cupidin.com.br" target="_blank" rel="noopener">
+          <h3>CUPIDIN <span class="go" data-pt="Visitar ↗" data-en="Visit ↗">Visitar ↗</span></h3>
+          <p data-pt="Compatibilidade afetiva com IA: quiz de afinidades, análise de fotos e relatório detalhado do casal."
+             data-en="AI compatibility: affinity quiz, photo analysis and a detailed relationship report.">Compatibilidade afetiva com IA: quiz de afinidades, análise de fotos e relatório detalhado do casal.</p>
+        </a>
+        <a class="card app-card" href="https://microed.com.br/askmybase" target="_blank" rel="noopener">
+          <h3>AskMyBase <span class="go" data-pt="Visitar ↗" data-en="Visit ↗">Visitar ↗</span></h3>
+          <p data-pt="App desktop que conecta seus bancos de dados e responde perguntas em linguagem natural com IA."
+             data-en="Desktop app that connects your databases and answers questions in natural language with AI.">App desktop que conecta seus bancos de dados e responde perguntas em linguagem natural com IA.</p>
+        </a>
+        <a class="card app-card" href="https://www.microed.com.br/planosdeaulas" target="_blank" rel="noopener">
+          <h3>BaixarPlanos <span class="go" data-pt="Visitar ↗" data-en="Visit ↗">Visitar ↗</span></h3>
+          <p data-pt="Milhares de planos de aula prontos para baixar, em PDF e Word, atualizados diariamente."
+             data-en="Thousands of ready-to-download lesson plans, in PDF and Word, updated daily.">Milhares de planos de aula prontos para baixar, em PDF e Word, atualizados diariamente.</p>
+        </a>
+      </div>
+
+      <p style="text-align:center; color: var(--muted); margin-top: 24px; font-size: 0.92rem;"
+         data-pt="Conheça todos os projetos em <a href=&quot;https://microed.com.br&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; style=&quot;color: var(--accent);&quot;>microed.com.br</a>."
+         data-en="See every project at <a href=&quot;https://microed.com.br&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; style=&quot;color: var(--accent);&quot;>microed.com.br</a>.">
+        Conheça todos os projetos em <a href="https://microed.com.br" target="_blank" rel="noopener" style="color: var(--accent);">microed.com.br</a>.
+      </p>
+    </div>
+  </section>
+
   <section id="instalar" style="background: var(--bg-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
     <div class="wrap">
       <div class="section-head">
@@ -815,6 +997,57 @@
     </div>
   </section>
 
+  <section id="contato" style="background: var(--bg-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow" data-pt="Fale com a gente" data-en="Talk to us">Fale com a gente</span>
+        <h2 data-pt="Dúvidas, sugestões ou suporte?" data-en="Questions, feedback or support?">Dúvidas, sugestões ou suporte?</h2>
+        <p data-pt="Preencha o formulário e a mensagem chega direto na nossa caixa de entrada. Respondemos em até 1 dia útil."
+           data-en="Fill in the form and your message goes straight to our inbox. We reply within 1 business day.">Preencha o formulário e a mensagem chega direto na nossa caixa de entrada. Respondemos em até 1 dia útil.</p>
+      </div>
+
+      <form id="contact-form" class="contact-card">
+        <div class="contact-grid">
+          <div class="field">
+            <label for="cf-name" data-pt="Nome" data-en="Name">Nome</label>
+            <input id="cf-name" name="name" type="text" maxlength="120" autocomplete="name" required
+                   data-pt="Seu nome" data-en="Your name" placeholder="Seu nome" />
+          </div>
+          <div class="field">
+            <label for="cf-email" data-pt="E-mail" data-en="Email">E-mail</label>
+            <input id="cf-email" name="email" type="email" maxlength="160" autocomplete="email" required
+                   data-pt="voce@email.com" data-en="you@email.com" placeholder="voce@email.com" />
+          </div>
+        </div>
+
+        <div class="field" style="margin-top: 16px;">
+          <label for="cf-subject" data-pt="Assunto" data-en="Subject">Assunto</label>
+          <input id="cf-subject" name="subject" type="text" maxlength="160" required
+                 data-pt="Sobre o que você quer falar?" data-en="What is it about?" placeholder="Sobre o que você quer falar?" />
+        </div>
+
+        <div class="field" style="margin-top: 16px;">
+          <label for="cf-message" data-pt="Mensagem" data-en="Message">Mensagem</label>
+          <textarea id="cf-message" name="message" minlength="10" maxlength="5000" required
+                    data-pt="Escreva sua mensagem (mínimo 10 caracteres)" data-en="Write your message (at least 10 characters)" placeholder="Escreva sua mensagem (mínimo 10 caracteres)"></textarea>
+        </div>
+
+        <!-- Isca anti-robô: invisível para o usuário, descartada pelo servidor. -->
+        <div class="contact-honeypot" aria-hidden="true">
+          <label>Não preencha este campo <input name="website" tabindex="-1" autocomplete="off" /></label>
+        </div>
+
+        <div class="contact-foot">
+          <p class="contact-note" data-pt="Seus dados são usados apenas para responder a esta mensagem."
+             data-en="Your data is used only to reply to this message.">Seus dados são usados apenas para responder a esta mensagem.</p>
+          <button type="submit" id="cf-submit" class="btn btn-primary"
+                  data-pt="Enviar mensagem" data-en="Send message">Enviar mensagem</button>
+        </div>
+        <p class="contact-status" id="cf-status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
   <footer>
     <div class="wrap">
       <div class="brand">
@@ -875,6 +1108,100 @@
         btn.addEventListener("click", function () {
           setLang(btn.getAttribute("data-lang"));
         });
+      });
+    })();
+
+    /* Menu hambúrguer: abre/fecha o drawer de navegação no mobile. */
+    (function () {
+      var toggle = document.getElementById("nav-toggle");
+      var drawer = document.getElementById("nav-drawer");
+      if (!toggle || !drawer) return;
+
+      function setOpen(open) {
+        drawer.classList.toggle("open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        toggle.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
+      }
+
+      toggle.addEventListener("click", function () {
+        setOpen(!drawer.classList.contains("open"));
+      });
+
+      drawer.addEventListener("click", function (event) {
+        if (event.target.closest("a")) setOpen(false);
+      });
+
+      document.addEventListener("click", function (event) {
+        if (!drawer.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") setOpen(false);
+      });
+    })();
+
+    /* Formulário de contato: o envio passa pela função contato-microed (Resend). */
+    (function () {
+      var ENDPOINT = "https://tkwncfjvqktjupfxghnr.supabase.co/functions/v1/contato-microed";
+      var form = document.getElementById("contact-form");
+      if (!form) return;
+
+      var statusEl = document.getElementById("cf-status");
+      var submitBtn = document.getElementById("cf-submit");
+
+      var TEXT = {
+        pt: {
+          sending: "Enviando…",
+          success: "Mensagem enviada! Obrigado pelo contato — respondemos em breve.",
+          error: "Não conseguimos enviar agora. Escreva direto para microedonline@gmail.com.",
+        },
+        en: {
+          sending: "Sending…",
+          success: "Message sent! Thanks for reaching out — we will reply soon.",
+          error: "We could not send it now. Please email microedonline@gmail.com directly.",
+        },
+      };
+
+      function currentLang() {
+        return document.documentElement.lang.indexOf("pt") === 0 ? "pt" : "en";
+      }
+
+      function showStatus(kind, text) {
+        statusEl.className = "contact-status " + kind;
+        statusEl.textContent = text;
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        var lang = currentLang();
+        var payload = {
+          name: document.getElementById("cf-name").value.trim(),
+          email: document.getElementById("cf-email").value.trim(),
+          subject: document.getElementById("cf-subject").value.trim(),
+          message: document.getElementById("cf-message").value.trim(),
+          website: form.querySelector('[name="website"]').value,
+        };
+
+        submitBtn.disabled = true;
+        showStatus("ok", TEXT[lang].sending);
+
+        fetch(ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+          .then(function (response) {
+            if (!response.ok) throw new Error("http_" + response.status);
+            showStatus("ok", TEXT[lang].success);
+            form.reset();
+          })
+          .catch(function () {
+            showStatus("err", TEXT[lang].error);
+          })
+          .then(function () {
+            submitBtn.disabled = false;
+          });
       });
     })();
   </script>
