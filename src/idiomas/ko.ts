@@ -263,7 +263,7 @@ export const ko: TraducaoIdioma = {
   aboutTitle: "Microed CodeAI 정보",
   aboutVersion: "버전",
   aboutPublisher: "게시자",
-  aboutDescription: "VS Code에 통합된 AI 채팅으로, 코드를 읽고 분석하고 작성하는 에이전트 모드를 제공합니다. OpenAI, Anthropic, DeepSeek, Ollama 및 호환 API를 지원합니다.",
+  aboutDescription: "VS Code의 완전한 AI 에이전트: 스트리밍 채팅, 코드를 읽고 작성하고 테스트하는 에이전트 모드, 승인 기반 터미널 명령, 변경 실행 취소, 프로젝트 미리보기, 음성 받아쓰기. 11개 공급자와 12개 언어 지원.",
   aboutLinks: "링크",
   aboutProjectsTitle: "우리 프로젝트",
   aboutProjectsIntro: "Microed Sistemas의 플랫폼입니다. 각 프로젝트에는 자체 페이지가 있습니다 — 클릭하여 방문하세요.",

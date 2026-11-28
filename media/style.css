@@ -259,6 +259,16 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
+}
+
+/* Nome do modelo em uma linha, cortado com reticências se faltar espaço. */
+.status-modelo {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Seletor de modelos salvos exibido na tela do chat. */
@@ -272,6 +282,7 @@ body {
 .barra-perfis select {
   flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
   font-size: 0.78em;
   padding: 2px 4px;
   background: var(--vscode-dropdown-background);

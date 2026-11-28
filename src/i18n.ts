@@ -397,7 +397,7 @@ agentReminder: {
   aboutTitle: { pt: "Sobre o Microed CodeAI", en: "About Microed CodeAI" },
   aboutVersion: { pt: "Versão", en: "Version" },
   aboutPublisher: { pt: "Publicado por", en: "Published by" },
-  aboutDescription: { pt: "Chat com IA integrado ao VS Code, com Modo Agente que lê, analisa e escreve código por você. Suporte a OpenAI, Anthropic, DeepSeek, Ollama e APIs compatíveis.", en: "AI chat integrated into VS Code, with Agent Mode that reads, analyzes and writes code for you. Supports OpenAI, Anthropic, DeepSeek, Ollama and compatible APIs." },
+  aboutDescription: { pt: "Agente de IA completo no VS Code: chat com streaming, Modo Agente que lê, escreve e testa código, comandos de terminal com autorização, desfazer alterações, pré-visualização do projeto e ditado por voz. 11 provedores e 12 idiomas.", en: "A complete AI agent in VS Code: streaming chat, Agent Mode that reads, writes and tests code, terminal commands with approval, undo changes, project preview and voice dictation. 11 providers and 12 languages." },
   aboutLinks: { pt: "Links", en: "Links" },
   aboutProjectsTitle: { pt: "Nossos projetos", en: "Our projects" },
   aboutProjectsIntro: {

@@ -218,7 +218,7 @@ export const zhCN: TraducaoIdioma = {
   aboutTitle: "关于 Microed CodeAI",
   aboutVersion: "版本",
   aboutPublisher: "发布者",
-  aboutDescription: "集成到 VS Code 的 AI 聊天，具备代理模式，可为你读取、分析并编写代码。支持 OpenAI、Anthropic、DeepSeek、Ollama 以及兼容的 API。",
+  aboutDescription: "VS Code 中的完整 AI 代理：流式聊天、可读取、编写和测试代码的代理模式、经批准的终端命令、撤销更改、项目预览和语音听写。支持 11 个提供商和 12 种语言。",
   aboutLinks: "链接",
   aboutProjectsTitle: "我们的项目",
   aboutProjectsIntro: "Microed Sistemas 平台。每个项目都有自己的页面——点击即可访问。",

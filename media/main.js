@@ -1136,9 +1136,11 @@
   }
 
   function atualizarBarraStatus() {
-    const tipo = configAtual.providerType || "openai";
-    el.statusModelo.textContent =
-      nomeDoProvider(tipo) + " \u00b7 " + (configAtual.model || _t("errorNoModel"));
+    // Exibe apenas o nome do modelo para caber na largura do painel.
+    var tipo = configAtual.providerType || "openai";
+    var modelo = configAtual.model || _t("errorNoModel");
+    el.statusModelo.textContent = modelo;
+    el.statusModelo.title = nomeDoProvider(tipo) + " \u00b7 " + modelo;
   }
 
   // Modelos salvos (combinações provedor + modelo + URL base).
@@ -1157,7 +1159,8 @@
   }
 
   // Preenche um <select> de modelos salvos e seleciona o modelo ativo.
-  function preencherSelectPerfis(select, lista, ativoId) {
+  // Com somenteModelo, exibe apenas o nome do modelo (usado no chat).
+  function preencherSelectPerfis(select, lista, ativoId, somenteModelo) {
     if (!select) {
       return;
     }
@@ -1173,7 +1176,9 @@
       }
       var opcao = document.createElement("option");
       opcao.value = item.id;
-      opcao.textContent = rotuloPerfil(item);
+      opcao.textContent = somenteModelo ? item.model : rotuloPerfil(item);
+      // O rótulo completo continua disponível ao passar o mouse.
+      opcao.title = rotuloPerfil(item);
       select.appendChild(opcao);
     }
     select.value = ativoId || "";
@@ -1228,7 +1233,7 @@
   function atualizarPerfis(perfis, ativoId) {
     perfisAtuais = perfis || [];
     preencherSelectPerfis(el.perfil, perfisAtuais, ativoId);
-    preencherSelectPerfis(el.chatPerfil, perfisAtuais, ativoId);
+    preencherSelectPerfis(el.chatPerfil, perfisAtuais, ativoId, true);
     if (el.btnExcluirPerfil) {
       el.btnExcluirPerfil.disabled = !el.perfil || !el.perfil.value;
     }
@@ -1245,7 +1250,7 @@
     var perfilConfig = el.perfil ? el.perfil.value : "";
     var perfilChat = el.chatPerfil ? el.chatPerfil.value : "";
     preencherSelectPerfis(el.perfil, perfisAtuais, perfilConfig);
-    preencherSelectPerfis(el.chatPerfil, perfisAtuais, perfilChat);
+    preencherSelectPerfis(el.chatPerfil, perfisAtuais, perfilChat, true);
     if (el.btnExcluirPerfil) {
       el.btnExcluirPerfil.disabled = !perfilConfig;
     }

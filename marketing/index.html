@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title data-pt="Microed CodeAI — IA de programação direto no seu VS Code" data-en="Microed CodeAI — AI programming assistant right in your VS Code">Microed CodeAI — IA de programação direto no seu VS Code</title>
-  <meta name="description" content="Microed CodeAI: chat com inteligência artificial integrado ao VS Code, com Modo Agente que lê, analisa e escreve código por você." />
+  <link rel="icon" type="image/png" href="logof.png" />
+  <link rel="apple-touch-icon" href="logof.png" />
+  <title data-pt="Microed CodeAI — agente de IA que programa, testa e executa no seu VS Code" data-en="Microed CodeAI — AI agent that codes, tests and runs commands in your VS Code">Microed CodeAI — agente de IA que programa, testa e executa no seu VS Code</title>
+  <meta name="description" content="Microed CodeAI: agente de IA no VS Code que lê, escreve e testa código, executa comandos com sua autorização, desfaz alterações, abre a pré-visualização do projeto e dita por voz. 11 provedores e 12 idiomas." />
   <style>
     :root {
       --bg: #0b0f17;
@@ -47,7 +49,7 @@
     .brand .dot { color: var(--accent); }
     .nav-links { display: flex; gap: 22px; font-size: 0.92rem; color: var(--muted); }
     .nav-links a:hover { color: var(--fg); }
-    @media (max-width: 720px) { .nav-links { display: none; } }
+    @media (max-width: 980px) { .nav-links { display: none; } }
 
     /* Language switch */
     .lang-switch {
@@ -119,6 +121,16 @@
     }
     .card h3 { margin: 0 0 8px; font-size: 1.18rem; }
     .card p { margin: 0; color: var(--muted); font-size: 0.97rem; }
+    .tag-new {
+      display: inline-block; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
+      color: var(--ok); background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 999px; padding: 2px 9px; margin-left: 8px; vertical-align: middle;
+    }
+    .card .mini-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+    .card .mini-tags span {
+      font-size: 0.76rem; color: var(--muted); border: 1px solid var(--border);
+      border-radius: 999px; padding: 3px 9px; background: var(--bg-soft);
+    }
 
     /* Agent feature split */
     .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }
@@ -206,10 +218,10 @@
       </a>
       <nav class="nav-links">
         <a href="#recursos"    data-pt="Recursos" data-en="Features">Recursos</a>
+        <a href="#novidades"   data-pt="Novidades" data-en="What's new">Novidades</a>
         <a href="#screenshots" data-pt="Screenshots" data-en="Screenshots">Screenshots</a>
         <a href="#idiomas"     data-pt="Idiomas" data-en="Languages">Idiomas</a>
         <a href="#agente"      data-pt="Modo Agente" data-en="Agent Mode">Modo Agente</a>
-        <a href="#historico"   data-pt="Histórico" data-en="History">Histórico</a>
         <a href="#provedores"  data-pt="Provedores" data-en="Providers">Provedores</a>
         <a href="#instalar"    data-pt="Instalação" data-en="Installation">Instalação</a>
         <a href="#faq"         data-pt="FAQ" data-en="FAQ">FAQ</a>
@@ -227,14 +239,14 @@
   <section class="hero">
     <div class="wrap">
       <img class="logo-big" src="logo.png" alt="Microed CodeAI" />
-      <div class="badge" data-pt="Extensão para Visual Studio Code · por Microed Sistemas" data-en="Visual Studio Code Extension · by Microed Sistemas">Extensão para Visual Studio Code · por Microed Sistemas</div>
+      <div class="badge" data-pt="Extensão para Visual Studio Code · 11 provedores · 12 idiomas" data-en="Visual Studio Code Extension · 11 providers · 12 languages">Extensão para Visual Studio Code · 11 provedores · 12 idiomas</div>
       <h1>
         <span data-pt="A inteligência artificial que " data-en="The artificial intelligence that ">A inteligência artificial que </span><span class="grad" data-pt="programa com você" data-en="codes with you">programa com você</span><span data-pt=", dentro do seu editor" data-en=", inside your editor">, dentro do seu editor</span>
       </h1>
       <p class="lead">
-        <span data-pt='O <strong>Microed CodeAI</strong> traz um copiloto de IA direto para o painel lateral do VS Code. Converse, peça análises e deixe o <strong>Modo Agente</strong> ler, entender e escrever código por você — com interface em <strong>português e inglês</strong> e a IA que você escolher.'
-              data-en='<strong>Microed CodeAI</strong> brings an AI copilot right into the VS Code sidebar. Chat, ask for analysis and let the <strong>Agent Mode</strong> read, understand and write code for you — with a <strong>bilingual interface</strong> and the AI of your choice.'>
-          O <strong>Microed CodeAI</strong> traz um copiloto de IA direto para o painel lateral do VS Code. Converse, peça análises e deixe o <strong>Modo Agente</strong> ler, entender e escrever código por você — com interface em <strong>português e inglês</strong> e a IA que você escolher.
+        <span data-pt='O <strong>Microed CodeAI</strong> é um agente de IA completo no painel lateral do VS Code: converse, peça análises e deixe o <strong>Modo Agente</strong> ler, escrever e testar código, executar comandos de terminal com a sua autorização, abrir a pré-visualização do projeto e até ditar o que você fala. Tudo com <strong>11 provedores</strong> e <strong>12 idiomas</strong>.'
+              data-en='<strong>Microed CodeAI</strong> is a full AI agent in the VS Code sidebar: chat, ask for analysis and let the <strong>Agent Mode</strong> read, write and test code, run terminal commands with your approval, open your project preview and even take dictation. All with <strong>11 providers</strong> and <strong>12 languages</strong>.'>
+          O <strong>Microed CodeAI</strong> é um agente de IA completo no painel lateral do VS Code: converse, peça análises e deixe o <strong>Modo Agente</strong> ler, escrever e testar código, executar comandos de terminal com a sua autorização, abrir a pré-visualização do projeto e até ditar o que você fala. Tudo com <strong>11 provedores</strong> e <strong>12 idiomas</strong>.
         </span>
       </p>
       <div class="hero-actions">
@@ -242,8 +254,69 @@
           data-pt="⬇ Instalar pelo VS Code Marketplace" data-en="⬇ Install from VS Code Marketplace">⬇ Instalar pelo VS Code Marketplace</a>
         <a class="btn btn-ghost" href="#screenshots" data-pt="Ver screenshots" data-en="View screenshots">Ver screenshots</a>
       </div>
-      <p class="hero-note" data-pt="Grátis · disponível no VS Code Marketplace · suas chaves de API ficam seguras no seu computador"
-                          data-en="Free · available on the VS Code Marketplace · your API keys stay secure on your computer">Grátis · disponível no VS Code Marketplace · suas chaves de API ficam seguras no seu computador</p>
+      <p class="hero-note" data-pt="Grátis · leve · 12 idiomas · suas chaves de API ficam seguras no seu computador"
+                          data-en="Free · lightweight · 12 languages · your API keys stay secure on your computer">Grátis · leve · 12 idiomas · suas chaves de API ficam seguras no seu computador</p>
+    </div>
+  </section>
+
+  <section id="novidades" style="background: var(--bg-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow" data-pt="Novidades da versão 4.0" data-en="What's new in 4.0">Novidades da versão 4.0</div>
+        <h2 data-pt="As últimas implementações do projeto" data-en="The latest additions to the project">As últimas implementações do projeto</h2>
+        <p data-pt="A versão 4.0 transforma o Microed CodeAI em um agente completo: ele executa comandos com a sua autorização, desfaz alterações, abre a prévia do projeto e aceita ditado por voz."
+           data-en="Version 4.0 turns Microed CodeAI into a complete agent: it runs commands with your approval, undoes changes, opens your project preview and accepts voice dictation.">A versão 4.0 transforma o Microed CodeAI em um agente completo: ele executa comandos com a sua autorização, desfaz alterações, abre a prévia do projeto e aceita ditado por voz.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="ico">🧩</div>
+          <h3><span data-pt="Modelos salvos" data-en="Saved models">Modelos salvos</span><span class="tag-new" data-pt="Novo" data-en="New">Novo</span></h3>
+          <p data-pt="Salve até 30 combinações de provedor e modelo e troque entre elas direto no topo do chat, com botões para editar e excluir cada perfil."
+             data-en="Save up to 30 provider/model combinations and switch between them right at the top of the chat, with edit and delete buttons for each profile.">Salve até 30 combinações de provedor e modelo e troque entre elas direto no topo do chat, com botões para editar e excluir cada perfil.</p>
+        </div>
+        <div class="card">
+          <div class="ico">↩️</div>
+          <h3><span data-pt="Desfazer alterações" data-en="Undo changes">Desfazer alterações</span><span class="tag-new" data-pt="Novo" data-en="New">Novo</span></h3>
+          <p data-pt="Cada arquivo alterado na sessão é guardado em memória — você pode reverter um arquivo individualmente ou desfazer tudo. Arquivos criados pela IA são removidos ao reverter."
+             data-en="Every file changed during the session is kept in memory — revert a single file or undo everything. Files created by the AI are removed when reverted.">Cada arquivo alterado na sessão é guardado em memória — você pode reverter um arquivo individualmente ou desfazer tudo. Arquivos criados pela IA são removidos ao reverter.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🖥️</div>
+          <h3><span data-pt="Prévia por projeto" data-en="Per-project preview">Prévia por projeto</span><span class="tag-new" data-pt="Novo" data-en="New">Novo</span></h3>
+          <p data-pt="A URL de pré-visualização é gravada nas configurações de cada projeto e detectada automaticamente: Vite (5173), Next/Nuxt/React (3000), Angular (4200), Astro (4321) e portas personalizadas."
+             data-en="The preview URL is stored in each project's settings and detected automatically: Vite (5173), Next/Nuxt/React (3000), Angular (4200), Astro (4321) and custom ports.">A URL de pré-visualização é gravada nas configurações de cada projeto e detectada automaticamente: Vite (5173), Next/Nuxt/React (3000), Angular (4200), Astro (4321) e portas personalizadas.</p>
+        </div>
+        <div class="card">
+          <div class="ico">⌨️</div>
+          <h3><span data-pt="Comandos no chat" data-en="Commands in the chat">Comandos no chat</span><span class="tag-new" data-pt="Novo" data-en="New">Novo</span></h3>
+          <p data-pt="O agente pede autorização dentro do chat, num cartão com o comando, botões Executar e Cancelar e a caixa “autorizar todos”. A escolha fica salva nas configurações."
+             data-en="The agent asks for approval right inside the chat, in a card with the command, Run and Cancel buttons and an “allow all” checkbox. Your choice is saved in the settings.">O agente pede autorização dentro do chat, num cartão com o comando, botões Executar e Cancelar e a caixa “autorizar todos”. A escolha fica salva nas configurações.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🎙️</div>
+          <h3><span data-pt="Ditado por voz" data-en="Voice dictation">Ditado por voz</span><span class="tag-new" data-pt="Novo" data-en="New">Novo</span></h3>
+          <p data-pt="Fale o seu prompt: o áudio é transcrito por endpoints compatíveis com Whisper, com seleção de microfone. Se nenhum provedor configurado suportar transcrição, você é avisado."
+             data-en="Speak your prompt: audio is transcribed by Whisper-compatible endpoints, with microphone selection. If no configured provider supports transcription, you are warned.">Fale o seu prompt: o áudio é transcrito por endpoints compatíveis com Whisper, com seleção de microfone. Se nenhum provedor configurado suportar transcrição, você é avisado.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🎛️</div>
+          <h3><span data-pt="Configuração em abas" data-en="Tabbed settings">Configuração em abas</span><span class="tag-new" data-pt="Novo" data-en="New">Novo</span></h3>
+          <p data-pt="Uma aba para modelos (provedor, modelo, chave, temperatura e system prompt) e outra para as demais opções (idioma, prévia, comandos e áudio)."
+             data-en="One tab for models (provider, model, key, temperature and system prompt) and another for the remaining options (language, preview, commands and audio).">Uma aba para modelos (provedor, modelo, chave, temperatura e system prompt) e outra para as demais opções (idioma, prévia, comandos e áudio).</p>
+        </div>
+        <div class="card">
+          <div class="ico">🛡️</div>
+          <h3><span data-pt="Provedor validado ao salvar" data-en="Provider validated on save">Provedor validado ao salvar</span><span class="tag-new" data-pt="Novo" data-en="New">Novo</span></h3>
+          <p data-pt="Ao salvar, a extensão faz uma chamada mínima ao provedor e só fecha o painel se a conexão funcionar. Se falhar, mostra o erro exato — sem descobrir no meio do chat."
+             data-en="When you save, the extension makes a minimal call to the provider and only closes the panel if the connection works. On failure it shows the exact error — no surprises mid-chat.">Ao salvar, a extensão faz uma chamada mínima ao provedor e só fecha o painel se a conexão funcionar. Se falhar, mostra o erro exato — sem descobrir no meio do chat.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🌡️</div>
+          <h3><span data-pt="Temperatura inteligente" data-en="Smart temperature">Temperatura inteligente</span><span class="tag-new" data-pt="Novo" data-en="New">Novo</span></h3>
+          <p data-pt="Modelos de raciocínio (o1, o3, o4 e família GPT-5) só aceitam temperatura 1. O controle é travado automaticamente e o valor é ajustado ao salvar — fim do erro 400."
+             data-en="Reasoning models (o1, o3, o4 and the GPT-5 family) only accept temperature 1. The slider is locked automatically and the value is adjusted on save — no more error 400.">Modelos de raciocínio (o1, o3, o4 e família GPT-5) só aceitam temperatura 1. O controle é travado automaticamente e o valor é ajustado ao salvar — fim do erro 400.</p>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -283,14 +356,62 @@
         <div class="card">
           <div class="ico">🔌</div>
           <h3 data-pt="Sua IA, sua escolha" data-en="Your AI, your choice">Sua IA, sua escolha</h3>
-          <p data-pt="OpenAI, Anthropic/Claude, DeepSeek, Ollama (local) ou qualquer API compatível com OpenAI. Troque de modelo quando quiser."
-             data-en="OpenAI, Anthropic/Claude, DeepSeek, Ollama (local) or any OpenAI-compatible API. Switch models anytime.">OpenAI, Anthropic/Claude, DeepSeek, Ollama (local) ou qualquer API compatível com OpenAI. Troque de modelo quando quiser.</p>
+          <p data-pt="11 provedores integrados — OpenAI, Anthropic/Claude, DeepSeek, Groq, Kimi, xAI, Mistral, Gemini, OpenRouter, Ollama (local) — e qualquer API compatível com OpenAI. Troque de modelo quando quiser."
+             data-en="11 built-in providers — OpenAI, Anthropic/Claude, DeepSeek, Groq, Kimi, xAI, Mistral, Gemini, OpenRouter, Ollama (local) — plus any OpenAI-compatible API. Switch models anytime.">11 provedores integrados — OpenAI, Anthropic/Claude, DeepSeek, Groq, Kimi, xAI, Mistral, Gemini, OpenRouter, Ollama (local) — e qualquer API compatível com OpenAI. Troque de modelo quando quiser.</p>
         </div>
         <div class="card">
           <div class="ico">🔒</div>
           <h3 data-pt="Privacidade em primeiro lugar" data-en="Privacy first">Privacidade em primeiro lugar</h3>
           <p data-pt="As chaves de API ficam guardadas com segurança no SecretStorage do VS Code, no seu próprio computador."
              data-en="API keys are securely stored in VS Code's SecretStorage, on your own computer.">As chaves de API ficam guardadas com segurança no SecretStorage do VS Code, no seu próprio computador.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🧩</div>
+          <h3 data-pt="Modelos salvos no chat" data-en="Saved models in the chat">Modelos salvos no chat</h3>
+          <p data-pt="Cadastre até 30 perfis (provedor + modelo + URL) e escolha qual usar no topo do chat. Edite ou exclua cada perfil sem abrir as configurações."
+             data-en="Register up to 30 profiles (provider + model + URL) and pick the one to use at the top of the chat. Edit or delete each profile without opening the settings.">Cadastre até 30 perfis (provedor + modelo + URL) e escolha qual usar no topo do chat. Edite ou exclua cada perfil sem abrir as configurações.</p>
+        </div>
+        <div class="card">
+          <div class="ico">↩️</div>
+          <h3 data-pt="Desfaça o que não gostou" data-en="Undo what you didn't like">Desfaça o que não gostou</h3>
+          <p data-pt="O agente guarda o conteúdo anterior de cada arquivo alterado. Reverta um arquivo ou todos os arquivos da sessão com um clique — e os arquivos criados pela IA somem."
+             data-en="The agent keeps the previous content of every changed file. Revert one file or all files in the session with one click — and files created by the AI are removed.">O agente guarda o conteúdo anterior de cada arquivo alterado. Reverta um arquivo ou todos os arquivos da sessão com um clique — e os arquivos criados pela IA somem.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🖥️</div>
+          <h3 data-pt="Prévia do seu projeto" data-en="Preview your project">Prévia do seu projeto</h3>
+          <p data-pt="Ao criar um projeto com servidor, a URL de prévia é detectada e salva nas configurações daquele projeto. Depois, é abrir no navegador integrado do VS Code."
+             data-en="When you create a project with a dev server, the preview URL is detected and saved in that project's settings. Then just open it in VS Code's built-in browser.">Ao criar um projeto com servidor, a URL de prévia é detectada e salva nas configurações daquele projeto. Depois, é abrir no navegador integrado do VS Code.</p>
+        </div>
+        <div class="card">
+          <div class="ico">⌨️</div>
+          <h3 data-pt="Terminal com aprovação" data-en="Terminal with approval">Terminal com aprovação</h3>
+          <p data-pt="O agente pode rodar npm install, testes e servidores de desenvolvimento. Cada comando aparece no chat com Executar/Cancelar — ou marque “autorizar todos” e não perguntar mais."
+             data-en="The agent can run npm install, tests and dev servers. Each command shows up in the chat with Run/Cancel — or tick “allow all” and stop being asked.">O agente pode rodar npm install, testes e servidores de desenvolvimento. Cada comando aparece no chat com Executar/Cancelar — ou marque “autorizar todos” e não perguntar mais.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🎙️</div>
+          <h3 data-pt="Ditado por voz" data-en="Voice dictation">Ditado por voz</h3>
+          <p data-pt="Clique no microfone e fale o seu prompt. O áudio vai para um endpoint de transcrição compatível com Whisper, com escolha do microfone."
+             data-en="Click the microphone and speak your prompt. Audio goes to a Whisper-compatible transcription endpoint, with microphone selection.">Clique no microfone e fale o seu prompt. O áudio vai para um endpoint de transcrição compatível com Whisper, com escolha do microfone.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🌍</div>
+          <h3 data-pt="12 idiomas" data-en="12 languages">12 idiomas</h3>
+          <p data-pt="Português, inglês, espanhol, francês, alemão, italiano, japonês, coreano, chinês, russo, árabe e hindi — com detecção automática do idioma do VS Code."
+             data-en="Portuguese, English, Spanish, French, German, Italian, Japanese, Korean, Chinese, Russian, Arabic and Hindi — with automatic detection from VS Code.">Português, inglês, espanhol, francês, alemão, italiano, japonês, coreano, chinês, russo, árabe e hindi — com detecção automática do idioma do VS Code.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🎛️</div>
+          <h3 data-pt="Configuração organizada" data-en="Organized settings">Configuração organizada</h3>
+          <p data-pt="Duas abas: uma para o modelo (provedor, chave, temperatura, system prompt) e outra para as demais opções. Ao salvar, a conexão é testada de verdade."
+             data-en="Two tabs: one for the model (provider, key, temperature, system prompt) and another for the remaining options. On save, the connection is actually tested.">Duas abas: uma para o modelo (provedor, chave, temperatura, system prompt) e outra para as demais opções. Ao salvar, a conexão é testada de verdade.</p>
+        </div>
+        <div class="card">
+          <div class="ico">🌡️</div>
+          <h3 data-pt="Temperatura sob controle" data-en="Temperature under control">Temperatura sob controle</h3>
+          <p data-pt="Modelos de raciocínio só aceitam temperatura 1. A extensão trava o controle e ajusta o valor ao salvar, evitando o erro 400 do provedor."
+             data-en="Reasoning models only accept temperature 1. The extension locks the control and adjusts the value on save, avoiding the provider's 400 error.">Modelos de raciocínio só aceitam temperatura 1. A extensão trava o controle e ajusta o valor ao salvar, evitando o erro 400 do provedor.</p>
         </div>
       </div>
     </div>
@@ -339,8 +460,8 @@
         <!-- SCREENSHOT 2: Settings Panel -->
         <div class="screen-card">
           <img src="config.png" alt="Settings Panel" />
-          <div class="screen-caption" data-pt="Painel de configuração — escolha o provedor, o modelo e o idioma da interface."
-                                       data-en="Settings panel — choose the provider, model and interface language.">Painel de configuração — escolha o provedor, o modelo e o idioma da interface.</div>
+          <div class="screen-caption" data-pt="Painel de configuração em abas — modelos em uma aba, demais opções em outra, com validação da conexão ao salvar."
+                                       data-en="Tabbed settings panel — models in one tab, remaining options in another, with connection validation on save.">Painel de configuração em abas — modelos em uma aba, demais opções em outra, com validação da conexão ao salvar.</div>
         </div>
 
         <!-- SCREENSHOT 3: History Panel -->
@@ -365,29 +486,49 @@
     <div class="wrap" style="text-align: center;">
       <div class="section-head">
         <div class="eyebrow" data-pt="Idiomas" data-en="Languages">Idiomas</div>
-        <h2 data-pt="Interface em português e inglês" data-en="Bilingual interface">Interface em português e inglês</h2>
-        <p data-pt="O Microed CodeAI detecta automaticamente o idioma do seu VS Code. Você também pode alternar entre português e inglês a qualquer momento pelo seletor no painel de configuração."
-           data-en="Microed CodeAI automatically detects your VS Code language. You can also switch between Portuguese and English anytime via the language selector in the settings panel.">O Microed CodeAI detecta automaticamente o idioma do seu VS Code. Você também pode alternar entre português e inglês a qualquer momento pelo seletor no painel de configuração.</p>
+        <h2 data-pt="Interface em 12 idiomas" data-en="Interface in 12 languages">Interface em 12 idiomas</h2>
+        <p data-pt="Português, inglês, espanhol, francês, alemão, italiano, japonês, coreano, chinês, russo, árabe e hindi. O Microed CodeAI detecta o idioma do seu VS Code e você pode trocar quando quiser."
+           data-en="Portuguese, English, Spanish, French, German, Italian, Japanese, Korean, Chinese, Russian, Arabic and Hindi. Microed CodeAI detects your VS Code language and you can switch anytime.">Português, inglês, espanhol, francês, alemão, italiano, japonês, coreano, chinês, russo, árabe e hindi. O Microed CodeAI detecta o idioma do seu VS Code e você pode trocar quando quiser.</p>
       </div>
       <div class="grid">
         <div class="card">
           <div class="ico">🌐</div>
           <h3 data-pt="Detecção automática" data-en="Auto-detection">Detecção automática</h3>
-          <p data-pt="VS Code em português? A extensão segue automaticamente. Em inglês ou qualquer outro idioma, alterna para inglês."
-             data-en="VS Code in Portuguese? The extension follows automatically. In English or any other language, it switches to English.">VS Code em português? A extensão segue automaticamente. Em inglês ou qualquer outro idioma, alterna para inglês.</p>
+          <p data-pt="O idioma do VS Code é reconhecido na primeira execução. A extensão já abre falando a sua língua, sem configuração."
+             data-en="Your VS Code language is recognized on first run. The extension opens speaking your language, with no setup.">O idioma do VS Code é reconhecido na primeira execução. A extensão já abre falando a sua língua, sem configuração.</p>
         </div>
         <div class="card">
           <div class="ico">🎛️</div>
-          <h3 data-pt="Seletor visual" data-en="Visual selector">Seletor visual</h3>
-          <p data-pt='Dropdown "Português / English" no painel de configuração. A escolha é salva e mantida ao reabrir o VS Code.'
-             data-en='Dropdown "Português / English" in the settings panel. Your choice is saved and kept when reopening VS Code.'>Dropdown "Português / English" no painel de configuração. A escolha é salva e mantida ao reabrir o VS Code.</p>
+          <h3 data-pt="Seletor com 12 opções" data-en="Selector with 12 options">Seletor com 12 opções</h3>
+          <p data-pt="Escolha o idioma no painel de configuração. A escolha é salva e mantida ao reabrir o VS Code — inclusive os textos já exibidos no chat."
+             data-en="Choose the language in the settings panel. Your choice is saved and kept when reopening VS Code — including text already shown in the chat.">Escolha o idioma no painel de configuração. A escolha é salva e mantida ao reabrir o VS Code — inclusive os textos já exibidos no chat.</p>
         </div>
         <div class="card">
           <div class="ico">📝</div>
           <h3 data-pt="Conteúdo completo traduzido" data-en="Full translation">Conteúdo completo traduzido</h3>
-          <p data-pt="Todos os textos são traduzidos: painel de configuração, chat, botões, mensagens de erro e ações do agente."
-             data-en="All texts are translated: settings panel, chat, buttons, error messages and agent actions.">Todos os textos são traduzidos: painel de configuração, chat, botões, mensagens de erro e ações do agente.</p>
+          <p data-pt="Painel de configuração, chat, botões, mensagens de erro e ações do agente — tudo traduzido, sem textos perdidos em outro idioma."
+             data-en="Settings panel, chat, buttons, error messages and agent actions — all translated, with no leftover text in another language.">Painel de configuração, chat, botões, mensagens de erro e ações do agente — tudo traduzido, sem textos perdidos em outro idioma.</p>
         </div>
+        <div class="card">
+          <div class="ico">🔄</div>
+          <h3 data-pt="Troca sem reiniciar" data-en="Switch without restarting">Troca sem reiniciar</h3>
+          <p data-pt="Ao mudar o idioma, os textos do painel e do chat são atualizados na hora, inclusive os criados dinamicamente durante a conversa."
+             data-en="When you change the language, panel and chat texts update instantly, including those created dynamically during the conversation.">Ao mudar o idioma, os textos do painel e do chat são atualizados na hora, inclusive os criados dinamicamente durante a conversa.</p>
+        </div>
+      </div>
+      <div class="providers" style="margin-top: 26px;">
+        <div class="chip">🇧🇷 Português</div>
+        <div class="chip">🇺🇸 English</div>
+        <div class="chip">🇪🇸 Español</div>
+        <div class="chip">🇫🇷 Français</div>
+        <div class="chip">🇩🇪 Deutsch</div>
+        <div class="chip">🇮🇹 Italiano</div>
+        <div class="chip">🇯🇵 日本語</div>
+        <div class="chip">🇰🇷 한국어</div>
+        <div class="chip">🇨🇳 中文</div>
+        <div class="chip">🇷🇺 Русский</div>
+        <div class="chip">🇸🇦 العربية</div>
+        <div class="chip">🇮🇳 हिन्दी</div>
       </div>
     </div>
   </section>
@@ -408,6 +549,9 @@
           <li><span class="chk">✓</span><span data-pt=' <b>Diagnostica bugs</b> — consulta erros e avisos do editor.' data-en=' <b>Diagnoses bugs</b> — checks editor errors and warnings.'> <b>Diagnostica bugs</b> — consulta erros e avisos do editor.</span></li>
           <li><span class="chk">✓</span><span data-pt=' <b>Cria e atualiza código</b> — propõe o conteúdo completo de arquivos.' data-en=' <b>Creates and updates code</b> — proposes full file content.'> <b>Cria e atualiza código</b> — propõe o conteúdo completo de arquivos.</span></li>
           <li><span class="chk">✓</span><span data-pt=' <b>Usa o contexto do editor</b> — considera o arquivo ativo e a seleção.' data-en=' <b>Uses editor context</b> — considers the active file and selection.'> <b>Usa o contexto do editor</b> — considera o arquivo ativo e a seleção.</span></li>
+          <li><span class="chk">✓</span><span data-pt=' <b>Executa comandos com aprovação</b> — npm install, testes e servidores de desenvolvimento, autorizados por você no próprio chat.' data-en=' <b>Runs commands with approval</b> — npm install, tests and dev servers, authorized by you right in the chat.'> <b>Executa comandos com aprovação</b> — npm install, testes e servidores de desenvolvimento, autorizados por você no próprio chat.</span></li>
+          <li><span class="chk">✓</span><span data-pt=' <b>Abre a prévia do projeto</b> — URL detectada e salva por projeto, aberta no navegador integrado do VS Code.' data-en=' <b>Opens the project preview</b> — URL detected and saved per project, opened in VS Code built-in browser.'> <b>Abre a prévia do projeto</b> — URL detectada e salva por projeto, aberta no navegador integrado do VS Code.</span></li>
+          <li><span class="chk">✓</span><span data-pt=' <b>Desfaz o que foi alterado</b> — reverta um arquivo ou todas as mudanças da sessão, com um clique.' data-en=' <b>Undoes what was changed</b> — revert one file or all changes in the session, with one click.'> <b>Desfaz o que foi alterado</b> — reverta um arquivo ou todas as mudanças da sessão, com um clique.</span></li>
         </ul>
       </div>
       <div class="panel" aria-hidden="true">
@@ -429,6 +573,15 @@
                   <span class="mini-btn go" data-pt="Aplicar" data-en="Apply">Aplicar</span>
                   <span class="mini-btn" data-pt="Ver diff" data-en="View diff">Ver diff</span>
                   <span class="mini-btn" data-pt="Rejeitar" data-en="Reject">Rejeitar</span>
+                </div>
+              </div>
+              <div class="tag-action" style="margin-top: 10px;" data-pt="Quer validar com os testes…" data-en="Wants to validate with the tests…">Quer validar com os testes…</div>
+              <div class="prop">
+                <b>npm test</b><br />
+                <span data-pt="Pedido de autorização — o comando só roda se você permitir." data-en="Approval request — the command only runs if you allow it.">Pedido de autorização — o comando só roda se você permitir.</span>
+                <div class="acts">
+                  <span class="mini-btn go" data-pt="Executar" data-en="Run">Executar</span>
+                  <span class="mini-btn" data-pt="Cancelar" data-en="Cancel">Cancelar</span>
                 </div>
               </div>
             </div>
@@ -512,13 +665,19 @@
         <div class="chip">🟢 OpenAI</div>
         <div class="chip">🟣 Anthropic / Claude</div>
         <div class="chip">🔵 DeepSeek</div>
+        <div class="chip">⚡ Groq</div>
+        <div class="chip">🌙 Kimi (Moonshot)</div>
+        <div class="chip">✖️ xAI (Grok)</div>
+        <div class="chip">🟠 Mistral</div>
+        <div class="chip">✨ Google Gemini</div>
+        <div class="chip">🛰️ OpenRouter</div>
         <div class="chip" data-pt="🦙 Ollama (local)" data-en="🦙 Ollama (local)">🦙 Ollama (local)</div>
         <div class="chip" data-pt="⚙️ Compatível com OpenAI" data-en="⚙️ OpenAI Compatible">⚙️ Compatível com OpenAI</div>
       </div>
       <p style="text-align:center; color: var(--muted); margin-top: 20px; font-size: 0.92rem;"
-         data-pt="LM Studio, Groq, OpenRouter e outros serviços compatíveis com o formato da OpenAI também funcionam. Com o Ollama, rode modelos 100% localmente — sem precisar de chave de API."
-         data-en="LM Studio, Groq, OpenRouter and other OpenAI-compatible services also work. With Ollama, run models 100% locally — no API key needed.">
-        LM Studio, Groq, OpenRouter e outros serviços compatíveis com o formato da OpenAI também funcionam. Com o Ollama, rode modelos 100% localmente — sem precisar de chave de API.
+         data-pt="São 11 provedores integrados — e qualquer serviço compatível com o formato da OpenAI, como LM Studio, também funciona. Salve quantos perfis quiser (até 30) e troque de modelo direto no chat. Com o Ollama, rode modelos 100% localmente, sem chave de API."
+         data-en="That's 11 built-in providers — plus any OpenAI-compatible service, such as LM Studio. Save as many profiles as you like (up to 30) and switch models right in the chat. With Ollama, run models 100% locally, with no API key.">
+        São 11 provedores integrados — e qualquer serviço compatível com o formato da OpenAI, como LM Studio, também funciona. Salve quantos perfis quiser (até 30) e troque de modelo direto no chat. Com o Ollama, rode modelos 100% localmente, sem chave de API.
       </p>
     </div>
   </section>
@@ -544,8 +703,8 @@
         </div>
         <div class="step">
           <h4 data-pt="Instale e use" data-en="Install and use">Instale e use</h4>
-          <p data-pt='Clique em <b>Instalar</b>, depois no ícone do <b>Microed CodeAI</b> na barra lateral, configure o provedor e a chave de API e converse.'
-             data-en='Click <b>Install</b>, then click the <b>Microed CodeAI</b> icon in the sidebar, configure the provider and API key, and start chatting.'>Clique em <b>Instalar</b>, depois no ícone do <b>Microed CodeAI</b> na barra lateral, configure o provedor e a chave de API e converse.</p>
+          <p data-pt='Clique em <b>Instalar</b>, depois no ícone do <b>Microed CodeAI</b> na barra lateral. Escolha o provedor, informe a chave e salve: a extensão testa a conexão na hora. Se funcionar, o painel fecha e o modelo já fica salvo para uso no chat.'
+             data-en='Click <b>Install</b>, then click the <b>Microed CodeAI</b> icon in the sidebar. Choose the provider, enter the key and save: the extension tests the connection right away. If it works, the panel closes and the model is saved for use in the chat.'>Clique em <b>Instalar</b>, depois no ícone do <b>Microed CodeAI</b> na barra lateral. Escolha o provedor, informe a chave e salve: a extensão testa a conexão na hora. Se funcionar, o painel fecha e o modelo já fica salvo para uso no chat.</p>
         </div>
       </div>
       <div style="margin-top: 28px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px;">
@@ -569,8 +728,8 @@
     <div class="wrap">
       <div class="cta">
         <h2 data-pt="Acelere seu código hoje mesmo" data-en="Speed up your code today">Acelere seu código hoje mesmo</h2>
-        <p data-pt="Leve, gratuito e em português. Instale o Microed CodeAI e tenha um copiloto de IA dentro do seu editor."
-           data-en="Lightweight, free. Install Microed CodeAI and have an AI copilot inside your editor.">Leve, gratuito e em português. Instale o Microed CodeAI e tenha um copiloto de IA dentro do seu editor.</p>
+        <p data-pt="Grátis, leve e em 12 idiomas. Instale o Microed CodeAI e tenha um agente de IA completo — que conversa, programa, testa, executa comandos com a sua permissão e desfaz o que não gostou — dentro do seu editor."
+           data-en="Free, lightweight and in 12 languages. Install Microed CodeAI and get a complete AI agent — one that chats, codes, tests, runs commands with your permission and undoes what you didn't like — inside your editor.">Grátis, leve e em 12 idiomas. Instale o Microed CodeAI e tenha um agente de IA completo — que conversa, programa, testa, executa comandos com a sua permissão e desfaz o que não gostou — dentro do seu editor.</p>
         <div class="cta-actions">
           <a class="btn btn-primary" href="https://marketplace.visualstudio.com/items?itemName=microedsistemas.microedcode-ai" target="_blank" rel="noopener"
             data-pt="⬇ Instalar pelo VS Code Marketplace" data-en="⬇ Install from VS Code Marketplace">⬇ Instalar pelo VS Code Marketplace</a>
@@ -595,8 +754,8 @@
       </details>
       <details>
         <summary data-pt="A extensão está disponível em outros idiomas?" data-en="Is the extension available in other languages?">A extensão está disponível em outros idiomas?</summary>
-        <p data-pt="Sim. A interface está disponível em português e inglês, com detecção automática pelo VS Code e seletor manual no painel de configuração."
-           data-en="Yes. The interface is available in Portuguese and English, with auto-detection from VS Code and a manual selector in the settings panel.">Sim. A interface está disponível em português e inglês, com detecção automática pelo VS Code e seletor manual no painel de configuração.</p>
+        <p data-pt="Sim. A interface está disponível em 12 idiomas (português, inglês, espanhol, francês, alemão, italiano, japonês, coreano, chinês, russo, árabe e hindi), com detecção automática pelo VS Code e seletor manual no painel de configuração."
+           data-en="Yes. The interface is available in 12 languages (Portuguese, English, Spanish, French, German, Italian, Japanese, Korean, Chinese, Russian, Arabic and Hindi), with auto-detection from VS Code and a manual selector in the settings panel.">Sim. A interface está disponível em 12 idiomas (português, inglês, espanhol, francês, alemão, italiano, japonês, coreano, chinês, russo, árabe e hindi), com detecção automática pelo VS Code e seletor manual no painel de configuração.</p>
       </details>
       <details>
         <summary data-pt="Minhas chaves de API ficam seguras?" data-en="Are my API keys secure?">Minhas chaves de API ficam seguras?</summary>
@@ -620,8 +779,33 @@
       </details>
       <details>
         <summary data-pt="Quais modelos de IA são suportados?" data-en="Which AI models are supported?">Quais modelos de IA são suportados?</summary>
-        <p data-pt="OpenAI, Anthropic/Claude, DeepSeek, Ollama (local) e qualquer API compatível com OpenAI, como LM Studio, Groq e OpenRouter."
-           data-en="OpenAI, Anthropic/Claude, DeepSeek, Ollama (local) and any OpenAI-compatible API, such as LM Studio, Groq and OpenRouter.">OpenAI, Anthropic/Claude, DeepSeek, Ollama (local) e qualquer API compatível com OpenAI, como LM Studio, Groq e OpenRouter.</p>
+        <p data-pt="São 11 provedores integrados: OpenAI, Anthropic/Claude, DeepSeek, Groq, Kimi (Moonshot), xAI (Grok), Mistral, Google Gemini, OpenRouter, Ollama (local) e qualquer API compatível com OpenAI, como LM Studio."
+           data-en="There are 11 built-in providers: OpenAI, Anthropic/Claude, DeepSeek, Groq, Kimi (Moonshot), xAI (Grok), Mistral, Google Gemini, OpenRouter, Ollama (local) and any OpenAI-compatible API, such as LM Studio.">São 11 provedores integrados: OpenAI, Anthropic/Claude, DeepSeek, Groq, Kimi (Moonshot), xAI (Grok), Mistral, Google Gemini, OpenRouter, Ollama (local) e qualquer API compatível com OpenAI, como LM Studio.</p>
+      </details>
+      <details>
+        <summary data-pt="Posso desfazer as alterações feitas pela IA?" data-en="Can I undo changes made by the AI?">Posso desfazer as alterações feitas pela IA?</summary>
+        <p data-pt="Sim. A extensão guarda em memória o conteúdo anterior de cada arquivo alterado na sessão. Você pode reverter um arquivo individualmente ou desfazer todas as alterações de uma vez. Arquivos criados pela IA são removidos ao reverter."
+           data-en="Yes. The extension keeps the previous content of every file changed in the session in memory. You can revert a single file or undo all changes at once. Files created by the AI are removed when reverted.">Sim. A extensão guarda em memória o conteúdo anterior de cada arquivo alterado na sessão. Você pode reverter um arquivo individualmente ou desfazer todas as alterações de uma vez. Arquivos criados pela IA são removidos ao reverter.</p>
+      </details>
+      <details>
+        <summary data-pt="O agente pode executar comandos de terminal?" data-en="Can the agent run terminal commands?">O agente pode executar comandos de terminal?</summary>
+        <p data-pt="Pode. Cada comando aparece no chat em um cartão de autorização com os botões Executar e Cancelar, além da opção “autorizar todos” (que fica salva nas configurações para não perguntar mais). Nada roda sem a sua permissão."
+           data-en="Yes. Each command appears in the chat in an approval card with Run and Cancel buttons, plus an “allow all” option (saved in settings so you are not asked again). Nothing runs without your permission.">Pode. Cada comando aparece no chat em um cartão de autorização com os botões Executar e Cancelar, além da opção “autorizar todos” (que fica salva nas configurações para não perguntar mais). Nada roda sem a sua permissão.</p>
+      </details>
+      <details>
+        <summary data-pt="Como funciona a pré-visualização do projeto?" data-en="How does the project preview work?">Como funciona a pré-visualização do projeto?</summary>
+        <p data-pt="Ao criar um projeto com servidor de desenvolvimento, a extensão detecta o framework (Vite, Next, Nuxt, Angular, React, Vue CLI, SvelteKit, Astro) e a porta, e salva a URL nas configurações daquele projeto. Depois é só abrir a prévia no navegador integrado do VS Code."
+           data-en="When you create a project with a dev server, the extension detects the framework (Vite, Next, Nuxt, Angular, React, Vue CLI, SvelteKit, Astro) and the port, and saves the URL in that project's settings. Then just open the preview in VS Code's built-in browser.">Ao criar um projeto com servidor de desenvolvimento, a extensão detecta o framework (Vite, Next, Nuxt, Angular, React, Vue CLI, SvelteKit, Astro) e a porta, e salva a URL nas configurações daquele projeto. Depois é só abrir a prévia no navegador integrado do VS Code.</p>
+      </details>
+      <details>
+        <summary data-pt="Como funciona o ditado por voz?" data-en="How does voice dictation work?">Como funciona o ditado por voz?</summary>
+        <p data-pt="Clique no microfone e fale: o áudio é enviado a um endpoint de transcrição compatível com Whisper, usando um provedor que você configurou. Se nenhum provedor salvo suportar transcrição, a extensão avisa na hora."
+           data-en="Click the microphone and speak: audio is sent to a Whisper-compatible transcription endpoint, using a provider you configured. If no saved provider supports transcription, the extension warns you right away.">Clique no microfone e fale: o áudio é enviado a um endpoint de transcrição compatível com Whisper, usando um provedor que você configurou. Se nenhum provedor salvo suportar transcrição, a extensão avisa na hora.</p>
+      </details>
+      <details>
+        <summary data-pt="Posso salvar mais de um modelo?" data-en="Can I save more than one model?">Posso salvar mais de um modelo?</summary>
+        <p data-pt="Sim. Você pode salvar até 30 perfis (provedor + modelo + URL) e alternar entre eles pelo seletor no topo do chat, com botões para editar e excluir cada perfil."
+           data-en="Yes. You can save up to 30 profiles (provider + model + URL) and switch between them using the selector at the top of the chat, with edit and delete buttons for each profile.">Sim. Você pode salvar até 30 perfis (provedor + modelo + URL) e alternar entre eles pelo seletor no topo do chat, com botões para editar e excluir cada perfil.</p>
       </details>
       <details>
         <summary data-pt="Preciso de internet?" data-en="Do I need internet?">Preciso de internet?</summary>

@@ -218,7 +218,7 @@ export const hi: TraducaoIdioma = {
   aboutTitle: "Microed CodeAI के बारे में",
   aboutVersion: "संस्करण",
   aboutPublisher: "प्रकाशक",
-  aboutDescription: "VS Code में एकीकृत AI चैट, जिसमें एजेंट मोड आपके लिए कोड पढ़ता, विश्लेषण करता और लिखता है। OpenAI, Anthropic, DeepSeek, Ollama और संगत API का समर्थन करता है।",
+  aboutDescription: "VS Code में एक संपूर्ण AI एजेंट: स्ट्रीमिंग चैट, कोड पढ़ने, लिखने और परीक्षण करने वाला एजेंट मोड, अनुमति के साथ टर्मिनल कमांड, परिवर्तन पूर्ववत करें, प्रोजेक्ट पूर्वावलोकन और वॉइस डिक्टेशन। 11 प्रदाता और 12 भाषाएँ।",
   aboutLinks: "लिंक",
   aboutProjectsTitle: "हमारे प्रोजेक्ट",
   aboutProjectsIntro: "Microed Sistemas के प्लेटफ़ॉर्म। प्रत्येक प्रोजेक्ट का अपना पृष्ठ है — देखने के लिए क्लिक करें।",

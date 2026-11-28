@@ -218,7 +218,7 @@ export const ru: TraducaoIdioma = {
   aboutTitle: "О Microed CodeAI",
   aboutVersion: "Версия",
   aboutPublisher: "Опубликовано",
-  aboutDescription: "Чат с ИИ, интегрированный в VS Code, с Режимом агента, который читает, анализирует и пишет код за вас. Поддержка OpenAI, Anthropic, DeepSeek, Ollama и совместимых API.",
+  aboutDescription: "Полноценный ИИ-агент в VS Code: чат со стримингом, Режим агента, который читает, пишет и тестирует код, команды терминала с подтверждением, отмена изменений, предпросмотр проекта и голосовой ввод. 11 провайдеров и 12 языков.",
   aboutLinks: "Ссылки",
   aboutProjectsTitle: "Наши проекты",
   aboutProjectsIntro: "Платформы Microed Sistemas. У каждого проекта есть своя страница — нажмите, чтобы перейти.",

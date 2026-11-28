@@ -218,7 +218,7 @@ export const ar: TraducaoIdioma = {
   aboutTitle: "حول Microed CodeAI",
   aboutVersion: "الإصدار",
   aboutPublisher: "نشر بواسطة",
-  aboutDescription: "محادثة بالذكاء الاصطناعي مدمجة في VS Code، مع وضع الوكيل الذي يقرأ الشيفرة ويحلّلها ويكتبها نيابةً عنك. يدعم OpenAI وAnthropic وDeepSeek وOllama وواجهات API المتوافقة.",
+  aboutDescription: "وكيل ذكاء اصطناعي متكامل في VS Code: محادثة بث مباشر، ووضع الوكيل الذي يقرأ الشيفرة ويكتبها ويختبرها، وأوامر الطرفية بعد الموافقة، والتراجع عن التغييرات، ومعاينة المشروع، والإملاء الصوتي. 11 مزوّدًا و12 لغة.",
   aboutLinks: "روابط",
   aboutProjectsTitle: "مشاريعنا",
   aboutProjectsIntro: "منصات Microed Sistemas. لكل مشروع صفحته الخاصة — انقر للزيارة.",

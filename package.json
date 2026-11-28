@@ -1,8 +1,8 @@
 {
   "name": "microedcode-ai",
   "displayName": "%displayName%",
-  "description": "AI chat integrated into VS Code, with Agent Mode that reads, analyzes and writes code. Supports OpenAI, Anthropic, DeepSeek, Groq, Kimi, xAI, Mistral, Gemini, OpenRouter, Ollama and compatible APIs.",
-  "version": "4.0.4",
+  "description": "%description%",
+  "version": "4.0.6",
   "publisher": "microedsistemas",
   "icon": "logof.png",
   "engines": {
@@ -19,7 +19,14 @@
     "ai",
     "chat",
     "copilot",
-    "openai"
+    "agent",
+    "openai",
+    "claude",
+    "gemini",
+    "deepseek",
+    "ollama",
+    "code generation",
+    "vscode"
   ],
   "galleryBanner": {
     "color": "#0b0f17",
@@ -41,7 +48,7 @@
       "microedcodeai": [
         {
           "id": "microedcodeai.chatView",
-          "name": "Chat",
+          "name": "%viewChat%",
           "type": "webview"
         }
       ]
@@ -137,79 +144,79 @@
             "openai-compativel"
           ],
           "enumDescriptions": [
-            "OpenAI (api.openai.com)",
-            "Anthropic (api.anthropic.com)",
-            "DeepSeek (api.deepseek.com)",
-            "Groq (api.groq.com)",
-            "Kimi / Moonshot (api.moonshot.ai)",
-            "xAI / Grok (api.x.ai)",
-            "Mistral (api.mistral.ai)",
-            "Google Gemini (endpoint compatível com OpenAI)",
-            "OpenRouter (openrouter.ai)",
-            "Ollama (servidor local)",
-            "Qualquer API compatível com OpenAI (LM Studio, Together, vLLM, etc.)"
+            "%cfgProviderEnum.openai%",
+            "%cfgProviderEnum.anthropic%",
+            "%cfgProviderEnum.deepseek%",
+            "%cfgProviderEnum.groq%",
+            "%cfgProviderEnum.kimi%",
+            "%cfgProviderEnum.xai%",
+            "%cfgProviderEnum.mistral%",
+            "%cfgProviderEnum.gemini%",
+            "%cfgProviderEnum.openrouter%",
+            "%cfgProviderEnum.ollama%",
+            "%cfgProviderEnum.compat%"
           ],
           "default": "openai",
-          "description": "Provedor de IA usado por padrão."
+          "description": "%cfgProviderType.description%"
         },
         "microedcodeai.model": {
           "type": "string",
           "default": "gpt-5.4-mini",
-          "description": "Nome do modelo a ser utilizado (ex.: gpt-5.4-mini, claude-sonnet-4-6, deepseek-v4-flash, llama3.3)."
+          "description": "%cfgModel.description%"
         },
         "microedcodeai.baseUrl": {
           "type": "string",
           "default": "",
-          "description": "URL base da API. Deixe em branco para usar o padrão do provedor selecionado."
+          "description": "%cfgBaseUrl.description%"
         },
         "microedcodeai.systemPrompt": {
           "type": "string",
           "editPresentation": "multilineText",
           "default": "",
-          "description": "Instrução de sistema enviada ao modelo no início de cada conversa."
+          "description": "%cfgSystemPrompt.description%"
         },
         "microedcodeai.temperature": {
           "type": "number",
           "default": 0.7,
           "minimum": 0,
           "maximum": 2,
-          "description": "Temperatura de amostragem (criatividade) do modelo."
+          "description": "%cfgTemperature.description%"
         },
         "microedcodeai.modoAgente": {
           "type": "boolean",
           "default": true,
-          "description": "Modo Agente: permite que a IA leia arquivos do projeto, analise a lógica e proponha a criação/atualização de código (com aprovação antes de aplicar)."
+          "description": "%cfgModoAgente.description%"
         },
         "microedcodeai.aplicarAutomaticamente": {
           "type": "boolean",
           "default": true,
-          "description": "Aplicar alterações automaticamente: quando ativado (padrão), a IA altera os arquivos imediatamente no VS Code. Desative para revisar e aprovar cada mudança antes de aplicar."
+          "description": "%cfgAplicarAutomaticamente.description%"
         },
         "microedcodeai.previaAutomatica": {
           "type": "boolean",
           "default": true,
-          "description": "Abrir a pré-visualização no navegador embutido ao concluir a tarefa, quando houver um arquivo HTML alterado ou uma URL de pré-visualização configurada."
+          "description": "%cfgPreviaAutomatica.description%"
         },
         "microedcodeai.previaUrl": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "description": "URL de pré-visualização deste projeto (ex.: http://localhost:5173). Fica salva nas configurações do projeto (.vscode/settings.json) e é detectada automaticamente ao criar projetos com servidor de desenvolvimento (Vite/React, Next, Angular, etc.). Quando preenchida, é aberta no navegador embutido ao concluir cada tarefa."
+          "description": "%cfgPreviaUrl.description%"
         },
         "microedcodeai.executarComandosAutomaticamente": {
           "type": "boolean",
           "default": false,
-          "description": "Executar comandos solicitados pelo agente (npm install, npm run dev, testes) sem pedir confirmação. Comandos de longa duração são iniciados no terminal integrado."
+          "description": "%cfgExecutarComandosAutomaticamente.description%"
         },
         "microedcodeai.microfone": {
           "type": "string",
           "default": "",
-          "description": "Índice do microfone usado no ditado por voz. O mais simples é escolher o dispositivo na tela de configurações da extensão. Vazio usa o microfone padrão do sistema."
+          "description": "%cfgMicrofone.description%"
         },
         "microedcodeai.audioModel": {
           "type": "string",
           "default": "whisper-1",
-          "description": "Modelo de transcrição de áudio (ex.: whisper-1 na OpenAI, whisper-large-v3 em APIs compatíveis com /audio/transcriptions)."
+          "description": "%cfgAudioModel.description%"
         },
         "microedcodeai.idioma": {
           "type": "string",
@@ -229,22 +236,22 @@
             "hi"
           ],
           "enumDescriptions": [
-            "Detectar automaticamente pelo idioma do VS Code",
-            "Português (Brasil) 🇧🇷",
-            "English (US) 🇺🇸",
-            "Español 🇪🇸",
-            "Français 🇫🇷",
-            "Deutsch 🇩🇪",
-            "Italiano 🇮🇹",
-            "日本語 🇯🇵",
-            "한국어 🇰🇷",
-            "中文 (简体) 🇨🇳",
-            "Русский 🇷🇺",
-            "العربية 🇸🇦 (direita para a esquerda)",
-            "हिन्दी 🇮🇳"
+            "%cfgIdiomaEnum.auto%",
+            "%cfgIdiomaEnum.pt%",
+            "%cfgIdiomaEnum.en%",
+            "%cfgIdiomaEnum.es%",
+            "%cfgIdiomaEnum.fr%",
+            "%cfgIdiomaEnum.de%",
+            "%cfgIdiomaEnum.it%",
+            "%cfgIdiomaEnum.ja%",
+            "%cfgIdiomaEnum.ko%",
+            "%cfgIdiomaEnum.zhCn%",
+            "%cfgIdiomaEnum.ru%",
+            "%cfgIdiomaEnum.ar%",
+            "%cfgIdiomaEnum.hi%"
           ],
           "default": "auto",
-          "description": "Idioma da interface da extensão. Por padrão, acompanha o idioma do VS Code."
+          "description": "%cfgIdioma.description%"
         }
       }
     }

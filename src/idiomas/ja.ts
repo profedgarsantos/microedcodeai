@@ -263,7 +263,7 @@ export const ja: TraducaoIdioma = {
   aboutTitle: "Microed CodeAI について",
   aboutVersion: "バージョン",
   aboutPublisher: "公開元",
-  aboutDescription: "VS Code に統合された AI チャットで、コードを読み取り、分析し、書き込むエージェントモードを備えています。OpenAI、Anthropic、DeepSeek、Ollama、および互換 API をサポートしています。",
+  aboutDescription: "VS Code の完全な AI エージェント：ストリーミングチャット、コードを読み取り・書き込み・テストするエージェントモード、承認付きのターミナルコマンド、変更の取り消し、プロジェクトプレビュー、音声入力。11 のプロバイダーと 12 の言語に対応。",
   aboutLinks: "リンク",
   aboutProjectsTitle: "私たちのプロジェクト",
   aboutProjectsIntro: "Microed Sistemas のプラットフォーム。各プロジェクトには専用ページがあります — クリックして訪問してください。",
