@@ -25,6 +25,8 @@ export const ko: TraducaoIdioma = {
 
   // ── Configuração do provedor (painel) ──
   configTitle: "공급자 설정",
+  configTabModel: "모델 및 공급자",
+  configTabGeneral: "기타 설정",
   configLanguage: "언어",
   configProvider: "AI 공급자",
   configModel: "모델",
@@ -63,6 +65,10 @@ export const ko: TraducaoIdioma = {
   execConfirm: "터미널에서 이 명령을 실행할까요?\n\n%s",
   execRun: "실행",
   execCancel: "취소",
+  execAskTitle: "에이전트가 터미널에서 명령을 실행하려 합니다:",
+  execAlwaysAllow: "모든 명령을 허용하고 더 이상 묻지 않기",
+  execApproved: "승인됨. 실행 중…",
+  execDenied: "승인되지 않음.",
   execEmpty: "입력된 명령이 없습니다.",
   execCancelledByUser: "사용자가 실행을 취소했습니다.",
   execNoWorkspace: "명령을 실행할 프로젝트 폴더가 열려 있지 않습니다.",

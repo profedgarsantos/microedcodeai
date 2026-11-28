@@ -50,6 +50,10 @@
     // config
     provider: document.getElementById("cfg-provider"),
     modeloSelect: document.getElementById("cfg-modelo-select"),
+    abaModelo: document.getElementById("aba-modelo"),
+    abaGeral: document.getElementById("aba-geral"),
+    grupoModelo: document.getElementById("grupo-config-modelo"),
+    grupoGeral: document.getElementById("grupo-config-geral"),
     perfil: document.getElementById("cfg-perfil"),
     btnExcluirPerfil: document.getElementById("btn-excluir-perfil"),
     cfgEditando: document.getElementById("cfg-editando"),
@@ -300,6 +304,96 @@
     pre.appendChild(code);
     conteudo.appendChild(pre);
     rolarParaBaixo();
+  }
+
+  // Cartão de autorização de comando exibido dentro do chat.
+  function mostrarPedidoExecucao(msg) {
+    limparBoasVindas();
+    esconderPaineis();
+    const card = document.createElement("div");
+    card.className = "pedido-execucao";
+    card.dataset.id = msg.id || "";
+
+    const titulo = document.createElement("div");
+    titulo.className = "pedido-execucao-titulo";
+    titulo.setAttribute("data-i18n", "execAskTitle");
+    titulo.textContent = _t("execAskTitle");
+    card.appendChild(titulo);
+
+    const pre = document.createElement("pre");
+    pre.className = "pedido-execucao-comando";
+    const code = document.createElement("code");
+    code.textContent = msg.comando || "";
+    pre.appendChild(code);
+    card.appendChild(pre);
+
+    const rotulo = document.createElement("label");
+    rotulo.className = "pedido-execucao-sempre";
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    const span = document.createElement("span");
+    span.setAttribute("data-i18n", "execAlwaysAllow");
+    span.textContent = _t("execAlwaysAllow");
+    rotulo.appendChild(chk);
+    rotulo.appendChild(span);
+    card.appendChild(rotulo);
+
+    const acoes = document.createElement("div");
+    acoes.className = "pedido-execucao-acoes";
+    const btnSim = document.createElement("button");
+    btnSim.className = "primario";
+    btnSim.setAttribute("data-i18n", "execRun");
+    btnSim.textContent = _t("execRun");
+    const btnNao = document.createElement("button");
+    btnNao.className = "secundario";
+    btnNao.setAttribute("data-i18n", "execCancel");
+    btnNao.textContent = _t("execCancel");
+    acoes.appendChild(btnSim);
+    acoes.appendChild(btnNao);
+    card.appendChild(acoes);
+
+    function responder(permitir) {
+      btnSim.disabled = true;
+      btnNao.disabled = true;
+      chk.disabled = true;
+      const status = document.createElement("div");
+      status.className = "pedido-execucao-status";
+      const chave = permitir ? "execApproved" : "execDenied";
+      status.setAttribute("data-i18n", chave);
+      status.textContent = _t(chave);
+      acoes.replaceWith(status);
+      vscode.postMessage({
+        tipo: "responderExecucao",
+        id: msg.id,
+        permitir: permitir,
+        sempre: chk.checked,
+      });
+    }
+
+    btnSim.addEventListener("click", function () {
+      responder(true);
+    });
+    btnNao.addEventListener("click", function () {
+      responder(false);
+    });
+
+    el.mensagens.appendChild(card);
+    rolarParaBaixo();
+  }
+
+  // Encerra cartões de autorização que ficaram sem resposta (tarefa abortada).
+  function finalizarPedidosExecucao() {
+    el.mensagens.querySelectorAll(".pedido-execucao").forEach(function (card) {
+      const acoes = card.querySelector(".pedido-execucao-acoes");
+      if (!acoes) {
+        return;
+      }
+      const status = document.createElement("div");
+      status.className = "pedido-execucao-status";
+      status.setAttribute("data-i18n", "execDenied");
+      status.textContent = _t("execDenied");
+      acoes.replaceWith(status);
+    });
   }
 
   // Exibe um cartão de proposta de criação/atualização de arquivo.
@@ -912,9 +1006,29 @@
     }
   }
 
+  // Alterna entre a aba de modelo/provedor e a aba de demais configurações.
+  function selecionarAbaConfig(qual) {
+    var modelo = qual !== "geral";
+    if (el.abaModelo) {
+      el.abaModelo.classList.toggle("ativa", modelo);
+      el.abaModelo.setAttribute("aria-selected", modelo ? "true" : "false");
+    }
+    if (el.abaGeral) {
+      el.abaGeral.classList.toggle("ativa", !modelo);
+      el.abaGeral.setAttribute("aria-selected", modelo ? "false" : "true");
+    }
+    if (el.grupoModelo) {
+      el.grupoModelo.classList.toggle("oculto", !modelo);
+    }
+    if (el.grupoGeral) {
+      el.grupoGeral.classList.toggle("oculto", modelo);
+    }
+  }
+
   function abrirConfig() {
     perfilEmEdicao = "";
     definirValidando(false);
+    selecionarAbaConfig("modelo");
     if (el.cfgEditando) {
       el.cfgEditando.textContent = "";
       el.cfgEditando.classList.add("oculto");
@@ -1224,6 +1338,17 @@
     }
   });
 
+  if (el.abaModelo) {
+    el.abaModelo.addEventListener("click", function () {
+      selecionarAbaConfig("modelo");
+    });
+  }
+  if (el.abaGeral) {
+    el.abaGeral.addEventListener("click", function () {
+      selecionarAbaConfig("geral");
+    });
+  }
+
   el.provider.addEventListener("change", function () {
     atualizarListaModelos(el.provider.value, "");
     atualizarAvisoAudio(el.provider.value);
@@ -1454,6 +1579,10 @@
         criarBolhaComando(msg.comando || "", msg.ok !== false, msg.saida || "");
         break;
 
+      case "pedidoExecucao":
+        mostrarPedidoExecucao(msg);
+        break;
+
       case "mensagemUsuario": {
         var alvoUsuario = criarBolha("wvYou", "usuario");
         alvoUsuario.innerHTML = renderInline(msg.texto || "");
@@ -1537,6 +1666,7 @@
         break;
 
       case "fimTarefa":
+        finalizarPedidosExecucao();
         definirGerando(false);
         el.entrada.focus();
         break;

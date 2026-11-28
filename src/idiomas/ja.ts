@@ -25,6 +25,8 @@ export const ja: TraducaoIdioma = {
 
   // ── Configuração do provedor (painel) ──
   configTitle: "プロバイダーの設定",
+  configTabModel: "モデルとプロバイダー",
+  configTabGeneral: "その他の設定",
   configLanguage: "言語",
   configProvider: "AI プロバイダー",
   configModel: "モデル",
@@ -63,6 +65,10 @@ export const ja: TraducaoIdioma = {
   execConfirm: "このコマンドをターミナルで実行しますか？\n\n%s",
   execRun: "実行",
   execCancel: "キャンセル",
+  execAskTitle: "エージェントがターミナルでコマンドを実行しようとしています：",
+  execAlwaysAllow: "すべてのコマンドを許可し、今後確認しない",
+  execApproved: "許可しました。実行中…",
+  execDenied: "許可されませんでした。",
   execEmpty: "コマンドが指定されていません。",
   execCancelledByUser: "実行はユーザーによってキャンセルされました。",
   execNoWorkspace: "コマンドを実行するためのプロジェクトフォルダーが開かれていません。",

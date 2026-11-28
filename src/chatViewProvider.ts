@@ -140,6 +140,9 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private controladorAtual?: AbortController;
   private propostas = new Map<string, Acao>();
   private anteriores = new Map<string, string>();
+  // Cópia de antes/depois por proposta: o "Ver diff" continua funcionando
+  // mesmo depois de a alteração ser aplicada (modo automático) ou rejeitada.
+  private diffs = new Map<string, { caminho: string; anterior: string; novo: string }>();
   private contadorProposta = 0;
   // Prévia ao vivo: grava o arquivo durante o streaming e abre a aba do editor.
   private previa?: PreviaAoVivo;
@@ -154,6 +157,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   private arquivosTarefa = new Set<string>();
   // Conteúdo anterior das alterações da sessão, para permitir reverter.
   private alteracoes = new RegistroAlteracoes();
+  // Pedidos de autorização de comando aguardando resposta no próprio chat.
+  private execucoesPendentes = new Map<
+    string,
+    (r: { permitir: boolean; sempre: boolean }) => void
+  >();
+  private contadorExecucao = 0;
   // Falso quando a última tarefa foi interrompida ou falhou.
   private tarefaConcluidaOk = true;
   // Gravação de voz em andamento para o ditado por IA.
@@ -199,6 +208,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     this.idConversaAtual = undefined;
     this.propostas.clear();
     this.anteriores.clear();
+    this.diffs.clear();
     this.previa = undefined;
     this.originaisAoVivo = undefined;
     this.filaMensagens = [];
@@ -315,6 +325,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         break;
       case "reverterAlteracao":
         await this.reverterAlteracao(String(msg.id ?? ""));
+        break;
+      case "responderExecucao":
+        this.responderExecucao(
+          String(msg.id ?? ""),
+          msg.permitir === true,
+          msg.sempre === true
+        );
         break;
       case "reverterTodasAlteracoes":
         await this.reverterTodasAlteracoes();
@@ -513,27 +530,37 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   }
 
   private async verDiff(id: string): Promise<void> {
+    const snapshot = this.diffs.get(id);
     const acao = this.propostas.get(id);
-    if (!acao || !acao.caminho) {
+    const caminho = snapshot?.caminho ?? acao?.caminho;
+    if (!caminho) {
       return;
     }
-    const anterior = this.anteriores.has(id)
-      ? this.anteriores.get(id)!
-      : await lerConteudoAtual(acao.caminho);
-    const docAtual = await vscode.workspace.openTextDocument({
-      content: anterior,
-      language: "plaintext",
-    });
-    const docNovo = await vscode.workspace.openTextDocument({
-      content: acao.conteudo ?? "",
-      language: "plaintext",
-    });
-    await vscode.commands.executeCommand(
-      "vscode.diff",
-      docAtual.uri,
-      docNovo.uri,
-      t("wvDiffTitle", acao.caminho),
-    );
+    try {
+      const anterior = snapshot
+        ? snapshot.anterior
+        : this.anteriores.get(id) ?? (await lerConteudoAtual(caminho));
+      const novo = snapshot ? snapshot.novo : acao?.conteudo ?? "";
+      const docAtual = await vscode.workspace.openTextDocument({
+        content: anterior,
+        language: "plaintext",
+      });
+      const docNovo = await vscode.workspace.openTextDocument({
+        content: novo,
+        language: "plaintext",
+      });
+      await vscode.commands.executeCommand(
+        "vscode.diff",
+        docAtual.uri,
+        docNovo.uri,
+        t("wvDiffTitle", caminho)
+      );
+    } catch (e: any) {
+      this.view?.webview.postMessage({
+        tipo: "erro",
+        texto: t("errorActionFailed", e?.message ?? String(e)),
+      });
+    }
   }
 
   private chaveSecreta(tipo: ProviderType): string {
@@ -1147,6 +1174,42 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     return pasta && pasta.uri.scheme === "file" ? pasta.uri.fsPath : undefined;
   }
 
+  /** Resolve uma autorização de comando respondida no próprio chat. */
+  private responderExecucao(id: string, permitir: boolean, sempre: boolean): void {
+    const resolver = this.execucoesPendentes.get(id);
+    if (!resolver) {
+      return;
+    }
+    this.execucoesPendentes.delete(id);
+    resolver({ permitir, sempre });
+  }
+
+  /**
+   * Pede autorização para executar um comando dentro do chat (com opção de
+   * autorizar todos). A tarefa fica aguardando a resposta do usuário.
+   */
+  private perguntarExecucao(
+    comando: string
+  ): Promise<{ permitir: boolean; sempre: boolean }> {
+    const id = `exec${++this.contadorExecucao}`;
+    return new Promise((resolver) => {
+      const abortar = (): void => {
+        this.execucoesPendentes.delete(id);
+        resolver({ permitir: false, sempre: false });
+      };
+      this.execucoesPendentes.set(id, (r) => {
+        this.controladorAtual?.signal?.removeEventListener("abort", abortar);
+        resolver(r);
+      });
+      if (this.controladorAtual?.signal?.aborted) {
+        abortar();
+        return;
+      }
+      this.controladorAtual?.signal?.addEventListener("abort", abortar, { once: true });
+      this.view?.webview.postMessage({ tipo: "pedidoExecucao", id, comando });
+    });
+  }
+
   /** Executa um comando solicitado pelo modelo (com confirmação, por padrão). */
   private async executarComando(
     acao: Acao,
@@ -1162,12 +1225,16 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     }
 
     if (!config.executarComandosAutomaticamente) {
-      const escolha = await vscode.window.showWarningMessage(
-        t("execConfirm", comando),
-        { modal: true },
-        t("execRun")
-      );
-      if (escolha !== t("execRun")) {
+      const decisao = await this.perguntarExecucao(comando);
+      if (decisao.sempre) {
+        // "Autorizar todos e não perguntar": persiste a escolha para as
+        // próximas execuções (fica salva nas configurações).
+        await vscode.workspace
+          .getConfiguration("microedcodeai")
+          .update("executarComandosAutomaticamente", true, vscode.ConfigurationTarget.Global);
+        await this.enviarConfig();
+      }
+      if (!decisao.permitir) {
         return { acao: "exec", ok: false, saida: t("execCancelledByUser") };
       }
     }
@@ -1649,6 +1716,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     const originalAoVivo = this.originaisAoVivo?.get(acao.caminho);
     const atual = originalAoVivo ?? (await lerConteudoAtual(acao.caminho));
     this.anteriores.set(id, atual);
+    this.diffs.set(id, {
+      caminho: acao.caminho as string,
+      anterior: atual,
+      novo: acao.conteudo as string,
+    });
     const novo = atual.length === 0;
 
     if (aplicarAuto) {
@@ -1800,12 +1872,13 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       <button id="btn-fechar-config" class="btn-fechar-historico" data-i18n="historyBack">${t("historyBack")}</button>
     </div>
 
-    <p id="cfg-editando" class="dica cfg-editando oculto"></p>
+    <div class="abas-config" role="tablist">
+      <button id="aba-modelo" class="aba-config ativa" role="tab" data-i18n="configTabModel">${t("configTabModel")}</button>
+      <button id="aba-geral" class="aba-config" role="tab" data-i18n="configTabGeneral">${t("configTabGeneral")}</button>
+    </div>
 
-    <label for="sel-idioma" data-i18n="configLanguage">${t("configLanguage")}</label>
-    <select id="sel-idioma" class="sel-idioma-config">
-${IDIOMAS.map((i) => `      <option value="${i.code}">${i.flag} ${i.label}</option>`).join("\n")}
-    </select>
+    <div id="grupo-config-modelo" class="grupo-config">
+    <p id="cfg-editando" class="dica cfg-editando oculto"></p>
 
     <label for="cfg-perfil" data-i18n="profileSavedLabel">${t("profileSavedLabel")}</label>
     <div class="modelo-linha">
@@ -1848,6 +1921,13 @@ ${IDIOMAS.map((i) => `      <option value="${i.code}">${i.flag} ${i.label}</opti
 
     <label for="cfg-system" data-i18n="configSystemPrompt">${t("configSystemPrompt")}</label>
     <textarea id="cfg-system" rows="10"></textarea>
+    </div>
+
+    <div id="grupo-config-geral" class="grupo-config oculto">
+    <label for="sel-idioma" data-i18n="configLanguage">${t("configLanguage")}</label>
+    <select id="sel-idioma" class="sel-idioma-config">
+${IDIOMAS.map((i) => `      <option value="${i.code}">${i.flag} ${i.label}</option>`).join("\n")}
+    </select>
 
     <label class="check-config" title="${t("configApplyAutoTooltip")}" data-i18n-title="configApplyAutoTooltip">
       <input id="cfg-aplicar-auto" type="checkbox" />
@@ -1885,6 +1965,7 @@ ${IDIOMAS.map((i) => `      <option value="${i.code}">${i.flag} ${i.label}</opti
       <label for="cfg-audio-modelo" data-i18n="audioModelLabel">${t("audioModelLabel")}</label>
       <input id="cfg-audio-modelo" placeholder="whisper-1" />
       <span class="dica" data-i18n="audioModelHint">${t("audioModelHint")}</span>
+    </div>
     </div>
 
     <p id="cfg-validacao" class="dica cfg-validacao oculto"></p>

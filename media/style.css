@@ -311,6 +311,40 @@ body {
   color: var(--vscode-errorForeground);
 }
 
+/* Abas do painel de configuração (modelo/provedor x demais opções) */
+.abas-config {
+  display: flex;
+  gap: 4px;
+  margin: 2px 0 10px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, #555));
+}
+
+.aba-config {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--vscode-descriptionForeground);
+  padding: 6px 8px;
+  cursor: pointer;
+  font-size: 0.9em;
+}
+
+.aba-config:hover {
+  color: var(--vscode-foreground);
+}
+
+.aba-config.ativa {
+  color: var(--vscode-foreground);
+  border-bottom-color: var(--vscode-focusBorder);
+  font-weight: 600;
+}
+
+.grupo-config {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .btn-status {
   background: none;
   border: none;
@@ -852,6 +886,63 @@ button.secundario:hover {
 .proposta-revertida {
   border-left-color: var(--vscode-descriptionForeground, #888);
   opacity: 0.75;
+}
+
+/* Pedido de autorização de comando no terminal, exibido no chat */
+.pedido-execucao {
+  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-widget-border, #555));
+  border-left: 3px solid var(--vscode-editorWarning-foreground, #cca700);
+  border-radius: var(--raio);
+  padding: 8px 10px;
+  background: var(--vscode-editorWidget-background, rgba(127, 127, 127, 0.08));
+}
+
+.pedido-execucao-titulo {
+  font-weight: 600;
+  font-size: 0.9em;
+  margin-bottom: 6px;
+}
+
+.pedido-execucao-comando {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.12));
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+}
+
+.pedido-execucao-sempre {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85em;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.pedido-execucao-sempre input {
+  cursor: pointer;
+}
+
+.pedido-execucao-acoes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pedido-execucao-acoes button {
+  font-size: 0.85em;
+  padding: 4px 10px;
+}
+
+.pedido-execucao-status {
+  margin-top: 4px;
+  font-size: 0.82em;
+  color: var(--vscode-descriptionForeground);
 }
 
 /* ----------------------- Alterações da sessão (reverter) ----------------------- */

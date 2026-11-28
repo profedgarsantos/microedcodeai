@@ -87,6 +87,8 @@ export const MENSAGENS = {
 
   // ── Configuração do provedor (painel) ──
   configTitle: { pt: "Configuração do provedor", en: "Provider configuration" },
+  configTabModel: { pt: "Modelo e provedor", en: "Model and provider" },
+  configTabGeneral: { pt: "Outras configurações", en: "Other settings" },
   configLanguage: { pt: "Idioma", en: "Language" },
   configProvider: { pt: "Provedor de IA", en: "AI Provider" },
   configModel: { pt: "Modelo", en: "Model" },
@@ -128,6 +130,10 @@ export const MENSAGENS = {
   execConfirm: { pt: "Executar este comando no terminal?\n\n%s", en: "Run this command in the terminal?\n\n%s" },
   execRun: { pt: "Executar", en: "Run" },
   execCancel: { pt: "Cancelar", en: "Cancel" },
+  execAskTitle: { pt: "O agente quer executar um comando no terminal:", en: "The agent wants to run a terminal command:" },
+  execAlwaysAllow: { pt: "Autorizar todos os comandos e não perguntar mais", en: "Allow all commands and stop asking" },
+  execApproved: { pt: "Autorizado. Executando…", en: "Approved. Running…" },
+  execDenied: { pt: "Não autorizado.", en: "Not authorized." },
   execEmpty: { pt: "Nenhum comando informado.", en: "No command provided." },
   execCancelledByUser: { pt: "Execução cancelada pelo usuário.", en: "Execution cancelled by the user." },
   execNoWorkspace: { pt: "Nenhuma pasta de projeto aberta para executar o comando.", en: "No project folder open to run the command." },
