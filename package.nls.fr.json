@@ -27,6 +27,7 @@
   "cfgModel.description": "Nom du modèle à utiliser (ex. : gpt-5.4-mini, claude-sonnet-4-6, deepseek-v4-flash, llama3.3).",
   "cfgBaseUrl.description": "URL de base de l'API. Laissez vide pour utiliser celle du fournisseur sélectionné.",
   "cfgSystemPrompt.description": "Instruction système envoyée au modèle au début de chaque conversation.",
+  "cfgRegrasGlobais.description": "Règles globales (système) appliquées à l'agent dans tous les projets. Les règles de chaque projet sont stockées dans .microedcodeai/regras.md.",
   "cfgTemperature.description": "Température d'échantillonnage (créativité) du modèle.",
   "cfgModoAgente.description": "Mode Agent : permet à l'IA de lire les fichiers du projet, d'analyser la logique et de proposer la création/la mise à jour de code (avec approbation avant application).",
   "cfgAplicarAutomaticamente.description": "Appliquer les modifications automatiquement : lorsqu'activé (par défaut), l'IA modifie immédiatement les fichiers dans VS Code. Désactivez pour examiner et approuver chaque modification avant de l'appliquer.",

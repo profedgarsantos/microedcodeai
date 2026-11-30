@@ -25,6 +25,7 @@ import {
   carregarConversa,
   apagarHistorico,
   promptAgente,
+  normalizarAcoesXml,
   removerBlocosAcao,
   restaurarArquivo,
   PreviaAoVivo,
@@ -65,6 +66,13 @@ import {
   identidadePerfil,
 } from "./perfis";
 import { RegistroAlteracoes } from "./alteracoes";
+import {
+  lerRegrasGlobais,
+  lerRegrasProjeto,
+  salvarRegrasGlobais,
+  salvarRegrasProjeto,
+  montarRegrasParaPrompt,
+} from "./regras";
 
 interface ConfiguracaoAtual {
   providerType: ProviderType;
@@ -72,6 +80,8 @@ interface ConfiguracaoAtual {
   baseUrl: string;
   temperature: number;
   systemPrompt: string;
+  regrasGlobais: string;
+  regrasProjeto: string;
   modoAgente: boolean;
   aplicarAutomaticamente: boolean;
   previaAutomatica: boolean;
@@ -584,6 +594,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       baseUrl,
       temperature: cfg.get<number>("temperature", 0.7),
       systemPrompt: cfg.get<string>("systemPrompt", "") || t("defaultSystemPrompt"),
+      regrasGlobais: lerRegrasGlobais(),
+      regrasProjeto: await lerRegrasProjeto(),
       modoAgente: cfg.get<boolean>("modoAgente", true),
       aplicarAutomaticamente: cfg.get<boolean>("aplicarAutomaticamente", true),
       previaAutomatica: cfg.get<boolean>("previaAutomatica", true),
@@ -706,6 +718,12 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       } else {
         await cfg.update("systemPrompt", enviado, vscode.ConfigurationTarget.Global);
       }
+    }
+    if (typeof dados.regrasGlobais === "string") {
+      await salvarRegrasGlobais(dados.regrasGlobais);
+    }
+    if (typeof dados.regrasProjeto === "string") {
+      await salvarRegrasProjeto(dados.regrasProjeto);
     }
     if (typeof dados.aplicarAutomaticamente === "boolean") {
       await cfg.update(
@@ -1169,6 +1187,49 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     );
   }
 
+  /** Comandos de terminal que gravam/alteram arquivos (devem usar a ação de escrita). */
+  private comandoEditaArquivo(comando: string): boolean {
+    const c = comando.toLowerCase();
+    return /\b(set-content|add-content|clear-content|out-file|tee-object|sed\s+-i|perl\s+-[a-z]*i)\b/.test(c)
+      || /\b(writealltext|writealllines|writeallbytes|appendalltext|writefile|writefilesync)\b/.test(c);
+  }
+
+  /** Comando que executa um script auxiliar (.ps1/.bat/.cmd). */
+  private comandoExecutaScript(comando: string): boolean {
+    return /\.(ps1|bat|cmd)\b/i.test(comando);
+  }
+
+  /** Scripts auxiliares não podem ser criados pelo agente. */
+  private arquivoDeScript(caminho?: string): boolean {
+    return !!caminho && /\.(ps1|bat|cmd)$/i.test(caminho.trim());
+  }
+
+  /**
+   * Converte a ação "editar" (substituir um trecho exato) em "escrever" com o
+   * conteúdo final. Evita que o modelo precise reescrever arquivos grandes.
+   */
+  private async converterEdicao(ed: Acao): Promise<Acao | string> {
+    const caminho = ed.caminho ?? "";
+    const antigo = ed.antigo ?? "";
+    const novo = ed.novo ?? "";
+    if (!caminho || !antigo) {
+      return 'Ação "editar" inválida: informe "caminho", "antigo" e "novo".';
+    }
+    const original = await lerConteudoAtual(caminho);
+    if (!original) {
+      return `Não consegui ler "${caminho}" para editar. Confira o caminho com {"acao":"buscar","consulta":"texto"} ou {"acao":"listar"} e tente novamente.`;
+    }
+    if (!original.includes(antigo)) {
+      return `O texto informado em "antigo" não existe em "${caminho}". Leia o arquivo com {"acao":"ler","caminho":"${caminho}"} e use o trecho EXATO, ou grave o arquivo completo com forge:escrever.`;
+    }
+    return {
+      acao: "escrever",
+      caminho,
+      conteudo: original.split(antigo).join(novo),
+      descricao: ed.descricao || "edição de texto",
+    };
+  }
+
   private pastaProjeto(): string | undefined {
     const pasta = vscode.workspace.workspaceFolders?.[0];
     return pasta && pasta.uri.scheme === "file" ? pasta.uri.fsPath : undefined;
@@ -1222,6 +1283,34 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     const pasta = this.pastaProjeto();
     if (!pasta) {
       return { acao: "exec", ok: false, saida: t("execNoWorkspace") };
+    }
+
+    if (this.comandoExecutaScript(comando)) {
+      registrarDebugAgente(
+        `[AGENTE] comando bloqueado (script auxiliar): ${comando.slice(0, 200)}`
+      );
+      return {
+        acao: "exec",
+        ok: false,
+        saida:
+          'Comando bloqueado: NÃO crie nem execute scripts auxiliares (.ps1/.bat/.cmd). ' +
+          'Aplique a alteração diretamente com a ação de escrita (forge:escrever) ou, para mudanças pontuais, {"acao": "editar", "caminho": "...", "antigo": "...", "novo": "..."}.',
+      };
+    }
+
+    // Alterações de arquivo NÃO podem passar pelo terminal: sem a ação de
+    // escrita o arquivo muda no disco, mas nenhuma aba é aberta no editor.
+    if (this.comandoEditaArquivo(comando)) {
+      registrarDebugAgente(
+        `[AGENTE] comando bloqueado (edição de arquivo): ${comando.slice(0, 200)}`
+      );
+      return {
+        acao: "exec",
+        ok: false,
+        saida:
+          'Comando bloqueado: não altere arquivos pelo terminal. Aplique a alteração com a ação de escrita — o sistema grava o arquivo e abre a aba do editor:\n' +
+          '```forge:escrever caminho="caminho/Arquivo.ext" descricao="resumo"\n<código completo>\n```',
+      };
     }
 
     if (!config.executarComandosAutomaticamente) {
@@ -1466,16 +1555,23 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     apiKey: string | undefined
   ): Promise<string | undefined> {
     const mensagens: ChatMessage[] = [];
-    const sistema = config.modoAgente ? promptAgente() : config.systemPrompt;
-    if (sistema && sistema.trim().length > 0) {
+    const base = config.modoAgente ? promptAgente() : config.systemPrompt;
+    const regras = await montarRegrasParaPrompt();
+    const sistema = [base, regras]
+      .filter((parte) => parte && parte.trim().length > 0)
+      .join("\n\n");
+    if (sistema.length > 0) {
       mensagens.push({ role: "system", content: sistema });
     }
     mensagens.push(...this.historico);
 
-    const resposta = await this.streamarResposta(config, apiKey, mensagens);
-    if (resposta === undefined) {
+    const respostaBruta = await this.streamarResposta(config, apiKey, mensagens);
+    if (respostaBruta === undefined) {
       return undefined;
     }
+    // Alguns modelos emitem as ações como XML/DSML (<invoke name="forge:acao">).
+    // Normaliza para os blocos fenced do protocolo antes de exibir e de parsear.
+    const resposta = normalizarAcoesXml(respostaBruta);
 
     const respostaLimpa = removerBlocosAcao(resposta, true);
     this.historico.push({ role: "assistant", content: respostaLimpa });
@@ -1509,8 +1605,23 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       "",
       pendente,
       'Se a tarefa exigir comandos (ex.: instalar dependências, rodar build/testes), solicite agora usando {"acao": "exec", "comando": "..."}.',
+      "NÃO execute comandos apenas para conferir ou reler o arquivo que você acabou de gravar — a gravação já foi confirmada e a aba foi aberta.",
       'Se a tarefa estiver concluída, responda apenas: CONCLUÍDO.',
     ].join("\n");
+  }
+
+  /** Resumo curto da saída de um comando para exibir no chat (a saída longa
+   *  fica no terminal integrado, não no chat). */
+  private resumirSaidaComando(saida: string): string {
+    const linhas = saida.split(/\r?\n/);
+    let visivel = linhas.slice(0, 8).join("\n");
+    if (visivel.length > 400) {
+      visivel = visivel.slice(0, 400);
+    }
+    if (linhas.length > 8 || visivel.length < saida.length) {
+      visivel += "\n… (saída resumida — veja o terminal do VS Code)";
+    }
+    return visivel;
   }
 
   /** Executa comandos do agente em sequência e devolve os resultados formatados. */
@@ -1525,9 +1636,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       const r = await this.executarComando(acao, config);
       this.view?.webview.postMessage({
         tipo: "comandoResultado",
-        comando: acao.comando ?? "",
+        comando: acao.comando && acao.comando.length > 200
+          ? acao.comando.slice(0, 200) + "…"
+          : acao.comando ?? "",
         ok: r.ok,
-        saida: r.saida,
+        saida: this.resumirSaidaComando(r.saida),
       });
       const saida = r.saida.length > limiteChars
         ? r.saida.substring(0, limiteChars) + "\n... (truncado)"
@@ -1545,8 +1658,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     // Modo chat normal (sem agente)
     if (!config.modoAgente) {
       const mensagens: ChatMessage[] = [];
-      const sistema = config.systemPrompt;
-      if (sistema && sistema.trim().length > 0) {
+      const regras = await montarRegrasParaPrompt();
+      const sistema = [config.systemPrompt, regras]
+        .filter((parte) => parte && parte.trim().length > 0)
+        .join("\n\n");
+      if (sistema.length > 0) {
         mensagens.push({ role: "system", content: sistema });
       }
       mensagens.push(...this.historico);
@@ -1568,13 +1684,18 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     // conforme chega (streaming) e a aba do editor é aberta para acompanhar.
     this.previa = new PreviaAoVivo(config.aplicarAutomaticamente);
 
-    // Se o modelo só descrever o plano, cobramos a implementação uma vez.
-    let cobrouImplementacao = false;
+    // Se o modelo parar no meio (só descrever o próximo passo), cobramos a
+    // continuação até 2 vezes antes de encerrar a tarefa.
+    let cobrancas = 0;
     // Indica se a rodada anterior executou leituras/comandos.
     let houveAcao = false;
-    // Após a primeira rodada com escritas, damos uma chance para o modelo
-    // solicitar comandos pendentes (ex.: npm install). Só uma vez.
-    let seguiuPosEscrita = false;
+    // Indica se algum arquivo já foi gravado nesta tarefa.
+    let jaEscreveu = false;
+    // Arquivos gravados nesta tarefa (para fechar com um resumo).
+    const gravados = new Set<string>();
+    // Rodadas seguidas sem nova escrita depois de já ter gravado: quando o
+    // modelo só fica conferindo, a tarefa é encerrada com um resumo.
+    let rodadasVerif = 0;
 
     for (let rodada = 1; rodada <= maxRodadas; rodada++) {
       if (this.controladorAtual?.signal.aborted) {
@@ -1592,8 +1713,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       }
 
       // 1) Blocos markdown com caminho (formato universal de escrita)
-      const acoesMd = extrairAcoesMarkdown(resposta);
+      const acoesMd = extrairAcoesMarkdown(resposta).filter(
+        a => !this.arquivoDeScript(a.caminho)
+      );
       if (acoesMd.length > 0) {
+        jaEscreveu = true;
         for (const a of acoesMd) {
           await this.registrarProposta(a, config.aplicarAutomaticamente);
         }
@@ -1602,29 +1726,51 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
           await this.executarAcoesComando(execsMd, config, MAX_CHARS_LEITURA);
         }
         registrarDebugAgente(`[AGENTE] r${rodada} md: ${acoesMd.length} bloco(s)`);
-        // Arquivos gravados: damos uma chance para o modelo rodar comandos
-        // pendentes (ex.: npm install) antes de encerrar a tarefa.
-        if (!seguiuPosEscrita) {
-          seguiuPosEscrita = true;
-          const caminhos = acoesMd.map(a => a.caminho ?? "").filter(Boolean);
-          this.historico.push({
-            role: "user",
-            content: this.mensagemPosEscrita(caminhos, execsMd.length > 0),
-          });
-          continue;
-        }
-        return;
+        // Devolve ao modelo a lista gravada e pede comandos pendentes ou
+        // CONCLUÍDO — assim ele continua a tarefa em vez de parar no meio.
+        const caminhosMd = acoesMd.map(a => a.caminho ?? "").filter(Boolean);
+        caminhosMd.forEach(c => gravados.add(c));
+        rodadasVerif = 0;
+        this.historico.push({
+          role: "user",
+          content: this.mensagemPosEscrita(caminhosMd, execsMd.length > 0),
+        });
+        continue;
       }
 
       // 2) Ações forge:acao
       const acoesForge = extrairAcoes(resposta);
-      const escritas = acoesForge.filter(a => a.acao === "escrever");
+      const escritas: Acao[] = [];
+      const avisos: string[] = [];
+      for (const a of acoesForge.filter(a => a.acao === "escrever")) {
+        if (this.arquivoDeScript(a.caminho)) {
+          registrarDebugAgente(`[AGENTE] escrita de script bloqueada: ${a.caminho}`);
+          avisos.push(
+            `Escrita bloqueada em "${a.caminho}": NÃO crie scripts auxiliares (.ps1/.bat/.cmd). Grave o arquivo que deve ser alterado com forge:escrever ou use {"acao":"editar","caminho":"...","antigo":"...","novo":"..."}.`
+          );
+          continue;
+        }
+        escritas.push(a);
+      }
+      for (const ed of acoesForge.filter(a => a.acao === "editar")) {
+        if (this.arquivoDeScript(ed.caminho)) {
+          avisos.push(`Edição bloqueada em "${ed.caminho}": não crie scripts auxiliares.`);
+          continue;
+        }
+        const convertida = await this.converterEdicao(ed);
+        if (typeof convertida === "string") {
+          avisos.push(convertida);
+        } else {
+          escritas.push(convertida);
+        }
+      }
       const execs = acoesForge.filter(a => a.acao === "exec");
       const leituras = acoesForge.filter(
-        a => a.acao !== "escrever" && a.acao !== "exec"
+        a => a.acao !== "escrever" && a.acao !== "exec" && a.acao !== "editar"
       );
 
       if (escritas.length > 0) {
+        jaEscreveu = true;
         for (const a of escritas) {
           await this.registrarProposta(a, config.aplicarAutomaticamente);
         }
@@ -1633,21 +1779,46 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
           await this.executarAcoesComando(execs, config, MAX_CHARS_LEITURA);
         }
         registrarDebugAgente(`[AGENTE] r${rodada} forge: ${escritas.length} escrita(s)`);
-        if (!seguiuPosEscrita) {
-          seguiuPosEscrita = true;
-          const caminhos = escritas.map(a => a.caminho ?? "").filter(Boolean);
-          this.historico.push({
-            role: "user",
-            content: this.mensagemPosEscrita(caminhos, execs.length > 0),
-          });
-          continue;
-        }
-        return;
+        // Continua a tarefa: o modelo recebe a lista gravada e responde com
+        // comandos pendentes, novas escritas ou CONCLUÍDO.
+        const caminhos = escritas.map(a => a.caminho ?? "").filter(Boolean);
+        caminhos.forEach(c => gravados.add(c));
+        rodadasVerif = 0;
+        this.historico.push({
+          role: "user",
+          content:
+            this.mensagemPosEscrita(caminhos, execs.length > 0) +
+            (avisos.length > 0 ? "\n\n" + avisos.join("\n") : ""),
+        });
+        continue;
+      }
+
+      // Nada foi gravado, mas houve tentativa bloqueada/ inválida: devolve o
+      // motivo ao modelo para ele refazer com a ação correta.
+      if (avisos.length > 0) {
+        registrarDebugAgente(`[AGENTE] r${rodada} ${avisos.length} aviso(s) de escrita`);
+        this.historico.push({
+          role: "user",
+          content: `${avisos.join("\n\n")}\n\nAgora aplique a alteração com a ação de escrita. NÃO crie scripts e NÃO use exec para editar.`,
+        });
+        continue;
       }
 
       // 3) Executa comandos e leituras e devolve os resultados ao modelo
       if (execs.length > 0 || leituras.length > 0) {
         houveAcao = true;
+        // Já gravou e agora só está conferindo: encerra em vez de entrar em
+        // loop de verificações (o arquivo já está no disco e na aba).
+        if (jaEscreveu) {
+          rodadasVerif++;
+          if (rodadasVerif >= 2) {
+            registrarDebugAgente(
+              `[AGENTE] r${rodada} encerrando: verificações sem nova escrita após gravar`
+            );
+            this.postarConclusao([...gravados]);
+            return;
+          }
+        }
         const partes = await this.executarAcoesComando(
           execs,
           config,
@@ -1665,23 +1836,58 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
         }
         this.historico.push({
           role: "user",
-          content: `${partes.join("\n\n")}\n\nContinue a tarefa. Se precisar, leia mais arquivos ou execute comandos com {"acao": "exec", "comando": "..."}. Quando terminar, escreva cada arquivo em bloco markdown com caminho:\n\`\`\`cs:src/Arquivo.cs\n<código completo>\n\`\`\``,
+          content: `${partes.join("\n\n")}\n\nContinue a tarefa. Se precisar, leia mais arquivos ou execute comandos com {"acao": "exec", "comando": "..."}. Quando terminar, grave cada arquivo alterado NESTE formato — o sistema grava no disco e abre a aba do editor:\n\`\`\`forge:escrever caminho="src/Arquivo.ext" descricao="resumo"\n<código completo>\n\`\`\`\nNUNCA exiba o código dos arquivos no chat: use apenas a ação de escrita.`,
         });
         continue;
       }
 
-      // Nenhuma ação: se o modelo só descreveu o plano, cobra a implementação.
-      if (!houveAcao && !cobrouImplementacao) {
-        cobrouImplementacao = true;
-        this.historico.push({
-          role: "user",
-          content: "AGORA IMPLEMENTE o código. Escreva cada arquivo modificado em bloco markdown com o caminho:\n\n```linguagem:src/Arquivo.ext\n<código completo>\n```",
-        });
+      // Nenhuma ação nesta resposta: o modelo parou no meio (normalmente só
+      // descreveu o próximo passo). Cobramos a continuação antes de encerrar.
+      const textoFinal = removerBlocosAcao(resposta);
+      const declarouConcluido = /\bconclu[ií]d[oa]\b|\bfinalizad[oa]\b|^\s*done\b/i.test(textoFinal);
+      if (!declarouConcluido && cobrancas < 2) {
+        cobrancas++;
+        let instrucao: string;
+        const mostrouCodigoNoChat = /```(?!forge)[\s\S]*?```/.test(resposta);
+        if (mostrouCodigoNoChat) {
+          instrucao = 'Você exibiu o código no chat em vez de gravar o arquivo. NÃO mostre o código no chat. Reenvie cada arquivo alterado com o conteúdo COMPLETO neste formato:\n\n```forge:escrever caminho="src/Arquivo.ext" descricao="resumo"\n<código completo>\n```\nO sistema grava o arquivo no disco e abre a aba do editor automaticamente.';
+        } else if (jaEscreveu) {
+          instrucao = 'Se a tarefa NÃO terminou, continue AGORA gravando os arquivos restantes com o conteúdo COMPLETO neste formato:\n\n```forge:escrever caminho="src/Arquivo.ext" descricao="resumo"\n<código completo>\n```\nNUNCA exiba o código no chat. Se terminou, responda apenas: CONCLUÍDO.';
+        } else if (houveAcao) {
+          instrucao = 'Você ainda NÃO gravou nenhum arquivo. Continue a tarefa agora: leia os arquivos que faltam e grave cada alteração com o conteúdo COMPLETO neste formato:\n\n```forge:escrever caminho="src/Arquivo.ext" descricao="resumo"\n<código completo>\n```\nNão apenas descreva o próximo passo — execute a ação e não exiba o código no chat.';
+        } else {
+          instrucao = 'AGORA IMPLEMENTE o código. Grave cada arquivo modificado com o conteúdo COMPLETO neste formato:\n\n```forge:escrever caminho="src/Arquivo.ext" descricao="resumo"\n<código completo>\n```\nNUNCA exiba o código no chat: apenas grave o arquivo.';
+        }
+        registrarDebugAgente(`[AGENTE] r${rodada} sem ação — cobrança ${cobrancas}`);
+        this.historico.push({ role: "user", content: instrucao });
         continue;
+      }
+      // Não declarou conclusão e não há mais o que cobrar: fecha com resumo.
+      if (jaEscreveu) {
+        this.postarConclusao([...gravados]);
       }
       return;
     }
     registrarDebugAgente(`[AGENTE] limite de ${maxRodadas} rodadas atingido`);
+    if (jaEscreveu) {
+      this.postarConclusao([...gravados]);
+    }
+  }
+
+  /** Fecha a tarefa com um resumo curto das abas gravadas. */
+  private postarConclusao(caminhos: string[]): void {
+    if (caminhos.length === 0) {
+      return;
+    }
+    const lista = caminhos.map((c) => `\`${c}\``).join(", ");
+    const texto =
+      idiomaAtivo() === "pt"
+        ? `${caminhos.length === 1 ? "Arquivo gravado" : "Arquivos gravados"}: ${lista}. ${caminhos.length === 1 ? "A aba" : "As abas"} já ${caminhos.length === 1 ? "está" : "estão"} aberta${caminhos.length === 1 ? "" : "s"} no editor.`
+        : `${caminhos.length === 1 ? "File saved" : "Files saved"}: ${lista}. The ${caminhos.length === 1 ? "tab is" : "tabs are"} already open in the editor.`;
+    registrarDebugAgente(`[AGENTE] conclusão: ${caminhos.join(", ")}`);
+    this.view?.webview.postMessage({ tipo: "inicioResposta" });
+    this.view?.webview.postMessage({ tipo: "pedaco", texto });
+    this.view?.webview.postMessage({ tipo: "fimResposta" });
   }
 
   private rotuloAcao(acao: Acao): string {
@@ -1875,6 +2081,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     <div class="abas-config" role="tablist">
       <button id="aba-modelo" class="aba-config ativa" role="tab" data-i18n="configTabModel">${t("configTabModel")}</button>
       <button id="aba-geral" class="aba-config" role="tab" data-i18n="configTabGeneral">${t("configTabGeneral")}</button>
+      <button id="aba-regras" class="aba-config" role="tab" data-i18n="configTabRules">${t("configTabRules")}</button>
     </div>
 
     <div id="grupo-config-modelo" class="grupo-config">
@@ -1966,6 +2173,21 @@ ${IDIOMAS.map((i) => `      <option value="${i.code}">${i.flag} ${i.label}</opti
       <input id="cfg-audio-modelo" placeholder="whisper-1" />
       <span class="dica" data-i18n="audioModelHint">${t("audioModelHint")}</span>
     </div>
+    </div>
+
+    <div id="grupo-config-regras" class="grupo-config oculto">
+    <p class="dica" data-i18n="configRulesIntro">${t("configRulesIntro")}</p>
+
+    <label for="cfg-regras-globais" data-i18n="configRulesGlobalLabel">${t("configRulesGlobalLabel")}</label>
+    <textarea id="cfg-regras-globais" rows="8" placeholder="${t("configRulesPlaceholder")}" data-i18n-placeholder="configRulesPlaceholder"></textarea>
+    <p class="dica" data-i18n="configRulesGlobalHint">${t("configRulesGlobalHint")}</p>
+
+    <label for="cfg-regras-projeto" data-i18n="configRulesProjectLabel">${t("configRulesProjectLabel")}</label>
+    <textarea id="cfg-regras-projeto" rows="8" placeholder="${t("configRulesPlaceholder")}" data-i18n-placeholder="configRulesPlaceholder"></textarea>
+    <p class="dica">
+      <span data-i18n="configRulesProjectHint">${t("configRulesProjectHint")}</span>
+      <span id="regras-projeto-nome" class="previa-url-projeto"></span>
+    </p>
     </div>
 
     <p id="cfg-validacao" class="dica cfg-validacao oculto"></p>

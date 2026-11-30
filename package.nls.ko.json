@@ -27,6 +27,7 @@
   "cfgModel.description": "사용할 모델 이름(예: gpt-5.4-mini, claude-sonnet-4-6, deepseek-v4-flash, llama3.3).",
   "cfgBaseUrl.description": "API 기본 URL입니다. 비워 두면 선택한 공급자의 기본값을 사용합니다.",
   "cfgSystemPrompt.description": "각 대화 시작 시 모델에 전송되는 시스템 지시문입니다.",
+  "cfgRegrasGlobais.description": "모든 프로젝트에서 에이전트에 적용되는 전역(시스템) 규칙입니다. 프로젝트별 규칙은 .microedcodeai/regras.md 에 저장됩니다.",
   "cfgTemperature.description": "모델의 샘플링 온도(창의성)입니다.",
   "cfgModoAgente.description": "에이전트 모드: AI가 프로젝트 파일을 읽고 로직을 분석하며 코드 생성/업데이트를 제안할 수 있습니다(적용 전 승인).",
   "cfgAplicarAutomaticamente.description": "변경 사항 자동 적용: 활성화(기본값)하면 AI가 VS Code에서 파일을 즉시 변경합니다. 적용 전에 각 변경을 검토하고 승인하려면 비활성화하세요.",

@@ -27,6 +27,7 @@
   "cfgModel.description": "Model name to use (e.g. gpt-5.4-mini, claude-sonnet-4-6, deepseek-v4-flash, llama3.3).",
   "cfgBaseUrl.description": "API base URL. Leave empty to use the default for the selected provider.",
   "cfgSystemPrompt.description": "System instruction sent to the model at the start of each conversation.",
+  "cfgRegrasGlobais.description": "Global (system) rules applied to the agent in every project. Rules for each project are stored in .microedcodeai/regras.md.",
   "cfgTemperature.description": "Model sampling temperature (creativity).",
   "cfgModoAgente.description": "Agent Mode: lets the AI read project files, analyze the logic and propose creating/updating code (with approval before applying).",
   "cfgAplicarAutomaticamente.description": "Apply changes automatically: when enabled (default), the AI changes files immediately in VS Code. Disable to review and approve each change before applying.",

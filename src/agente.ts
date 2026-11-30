@@ -12,7 +12,8 @@ export type TipoAcao =
   | "buscar"
   | "diagnosticos"
   | "exec"
-  | "escrever";
+  | "escrever"
+  | "editar";
 
 export interface Acao {
   acao: TipoAcao;
@@ -24,6 +25,9 @@ export interface Acao {
   linhaInicio?: number;
   linhaFim?: number;
   comando?: string;
+  /** Ação "editar": texto exato a substituir e o texto novo. */
+  antigo?: string;
+  novo?: string;
 }
 
 /** Resultado de uma ação de leitura, devolvido ao modelo no loop do agente. */
@@ -42,7 +46,10 @@ const LIMITE_RESULTADOS_BUSCA = 40;
 export function promptAgente(): string {
   const lang = idiomaAtivo() === "pt" ? "pt" : "en";
   if (lang === "en") {
-    return `You are a code agent in VS Code. Your job is to implement code changes in the project.
+    return `You are a code agent working directly inside the user's VS Code workspace. Your job is to implement code changes in the project.
+
+YOU HAVE DIRECT ACCESS TO THE PROJECT FILES:
+The actions below read and write the real files on disk. NEVER say that you cannot read the user's files, NEVER ask the user to paste code, and NEVER deliver code only as text for the user to copy — always apply the change with a write action.
 
 HOW TO READ FILES:
 You can request to read files using this format:
@@ -50,15 +57,25 @@ You can request to read files using this format:
 {"acao": "ler", "caminho": "src/file.cs"}
 \`\`\`
 The system will show you the file content so you can make changes.
+If a read comes back empty or fails, use "listar" or "buscar" to find the right path and read again — do not conclude that you have no access.
 
 You can also search text: {"acao": "buscar", "consulta": "text", "glob": "**/*.cs"}
 And list files: {"acao": "listar", "glob": "**/*.cs"}
 
 HOW TO WRITE FILES:
-After reviewing the code, output the modified file as a markdown code block with the file path:
-\`\`\`cs:src/File.cs
+Emit each changed file with its COMPLETE content in this format:
+\`\`\`forge:escrever caminho="src/File.cs" descricao="short summary"
 // COMPLETE file content here
 \`\`\`
+The system writes the file to disk immediately — no copy/paste by the user. The markdown form \`\`\`cs:src/File.cs is also accepted, but forge:escrever is preferred.
+
+SMALL CHANGE IN A LARGE FILE (preferred when you only need to change a few lines):
+\`\`\`forge:acao
+{"acao": "editar", "caminho": "src/File.cs", "antigo": "exact text that exists today", "novo": "new text"}
+\`\`\`
+All occurrences of "antigo" are replaced, the file is saved and its tab is opened. Use this instead of rewriting the whole file.
+
+NEVER create helper scripts (.ps1, .bat, .cmd, .sh) to edit files and NEVER edit files through exec — the system blocks it.
 
 HOW TO RUN TERMINAL COMMANDS:
 To install dependencies, run scripts or tests, request execution with:
@@ -69,17 +86,24 @@ The system will ask for confirmation (or run directly, depending on settings) an
 - Long-running commands (npm run dev, vite, etc.) are started in the integrated terminal; you don't receive continuous output.
 - Run commands from the project root.
 - If the user asks to install dependencies, run the project or execute something, do NOT claim you have no terminal access: use the exec action above.
+- Do NOT use exec to search or edit files: use "buscar" to locate text and the write action to change files.
 - When creating a project that needs dependencies, emit the file writes and then the exec action with "npm install" (same response or the next one).
 
 RULES:
 - ALWAYS read relevant files before modifying them
+- Apply every change with a write action (forge:escrever, forge:editar or markdown with path) — never just describe it
 - ALWAYS provide the COMPLETE file content, never placeholders
 - NEVER use '<complete content>', '// ... rest of code', or similar placeholders
+- NEVER use XML/DSML tags (<invoke>, <parameter>, 'DSML'): use ONLY the fenced blocks shown above
+- NEVER print the file content in the chat: the write action saves the file and opens the editor tab automatically
 - If multiple files need changes, output ALL of them
 - Explain your changes briefly before the code blocks
 - DON'T just analyze — IMPLEMENT the changes`;
   }
-  return `Você é um agente de código no VS Code. Seu trabalho é implementar alterações no código do projeto.
+  return `Você é um agente de código trabalhando diretamente no workspace do VS Code. Seu trabalho é implementar alterações no código do projeto.
+
+VOCÊ TEM ACESSO DIRETO AOS ARQUIVOS DO PROJETO:
+As ações abaixo leem e gravam os arquivos reais no disco. NUNCA diga que não consegue ler os arquivos do usuário, NUNCA peça para o usuário colar código e NUNCA entregue código apenas como texto para copiar — sempre aplique a alteração com uma ação de escrita.
 
 COMO LER ARQUIVOS:
 Você pode solicitar a leitura de arquivos usando este formato:
@@ -87,15 +111,25 @@ Você pode solicitar a leitura de arquivos usando este formato:
 {"acao": "ler", "caminho": "src/arquivo.cs"}
 \`\`\`
 O sistema mostrará o conteúdo para você analisar e modificar.
+Se a leitura voltar vazia ou falhar, use "listar" ou "buscar" para achar o caminho certo e leia de novo — não conclua que você não tem acesso.
 
 Também pode buscar texto: {"acao": "buscar", "consulta": "texto", "glob": "**/*.cs"}
 E listar arquivos: {"acao": "listar", "glob": "**/*.cs"}
 
 COMO ESCREVER ARQUIVOS:
-Após revisar o código, envie o arquivo modificado como bloco markdown com o caminho:
-\`\`\`cs:src/Arquivo.cs
+Envie cada arquivo alterado com o conteúdo COMPLETO neste formato:
+\`\`\`forge:escrever caminho="src/Arquivo.cs" descricao="resumo curto"
 // conteúdo COMPLETO do arquivo aqui
 \`\`\`
+O sistema grava o arquivo no disco imediatamente — sem copiar e colar. O formato markdown \`\`\`cs:src/Arquivo.cs também é aceito, mas forge:escrever é o preferido.
+
+ALTERAÇÃO PEQUENA EM ARQUIVO GRANDE (preferida quando só precisa mudar poucas linhas):
+\`\`\`forge:acao
+{"acao": "editar", "caminho": "src/Arquivo.cs", "antigo": "texto exato que existe hoje", "novo": "texto novo"}
+\`\`\`
+Todas as ocorrências de "antigo" são substituídas, o arquivo é gravado e a aba dele é aberta. Use isto em vez de reescrever o arquivo inteiro.
+
+NUNCA crie scripts auxiliares (.ps1, .bat, .cmd, .sh) para editar arquivos e NUNCA edite arquivos pelo exec — o sistema bloqueia.
 
 COMO EXECUTAR COMANDOS NO TERMINAL:
 Para instalar dependências, rodar scripts ou testes, solicite a execução assim:
@@ -106,12 +140,16 @@ O sistema pedirá confirmação (ou executará direto, conforme a configuração
 - Comandos que ficam em execução (npm run dev, vite, etc.) são iniciados no terminal integrado; você não recebe a saída contínua.
 - Execute comandos a partir da raiz do projeto.
 - Se o usuário pedir para instalar dependências, rodar o projeto ou executar algo, NÃO diga que não tem acesso ao terminal: use a ação exec descrita acima.
+- NÃO use exec para procurar ou editar arquivos: use "buscar" para localizar o texto e a ação de escrita para alterar.
 - Ao criar um projeto que precisa de dependências, envie as escritas dos arquivos e, logo depois, a ação exec com "npm install" (na mesma resposta ou na resposta seguinte).
 
 REGRAS:
 - Leia SEMPRE os arquivos relevantes antes de modificar
+- Aplique cada alteração com uma ação de escrita (forge:escrever, forge:editar ou markdown com caminho) — nunca apenas descreva
 - Forneça SEMPRE o arquivo COMPLETO, nunca use placeholders
 - NUNCA use '<conteúdo completo>', '// ... resto do código' ou similares
+- NUNCA use tags XML/DSML (<invoke>, <parameter>, "DSML"): use SOMENTE os blocos \`\`\`forge:acao e \`\`\`forge:escrever mostrados acima
+- NUNCA exiba o conteúdo dos arquivos no chat: a ação de escrita grava o arquivo e abre a aba do editor automaticamente
 - Se múltiplos arquivos precisam de alteração, envie TODOS
 - Explique suas alterações brevemente antes dos blocos de código
 - NÃO apenas analise — IMPLEMENTE as alterações`;
@@ -138,17 +176,100 @@ function extrairAtributos(linha: string): Record<string, string> {
   return attrs;
 }
 
+/** Desfaz as entidades XML que alguns modelos aplicam ao conteúdo. */
+function desescaparXml(valor: string): string {
+  return valor
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+/**
+ * Converte a sintaxe XML/DSML que alguns modelos (ex.: deepseek) emitem em vez
+ * dos blocos fenced do protocolo. Exemplo recebido:
+ *
+ *   < | | DSML | | invoke name="forge:acao">
+ *   < | | DSML | | parameter name="acao" string="true">exec</ | | DSML | | parameter>
+ *   < / | | DSML | | invoke>
+ *
+ * vira um bloco ```forge:acao {"acao":"exec"}```, que os parsers já entendem.
+ */
+export function normalizarAcoesXml(texto: string): string {
+  if (!/DSML|<invoke\b/i.test(texto)) {
+    return texto;
+  }
+  // Remove o token DSML dos tags: "< | | DSML | | invoke" -> "<invoke".
+  // O "/" pode vir com espaços antes (ex.: "</ | | DSML | | invoke>").
+  const limpo = texto.replace(
+    /<[\s|｜]*(\/)?[\s|｜]*DSML[\s|｜]*/gi,
+    (_tag, barra) => (barra ? "</" : "<")
+  );
+
+  const blocos: string[] = [];
+  const regexInvoke = /<invoke\b([^>]*)>([\s\S]*?)<\/invoke>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = regexInvoke.exec(limpo)) !== null) {
+    const attrs = extrairAtributos(m[1]);
+    const nome = (attrs.name ?? "").toLowerCase().replace(/^forge[:_-]/, "");
+    const params: Record<string, string> = {};
+    const regexParam = /<parameter\b([^>]*)>([\s\S]*?)<\/parameter>/gi;
+    let p: RegExpExecArray | null;
+    while ((p = regexParam.exec(m[2])) !== null) {
+      const nomeParam = extrairAtributos(p[1]).name;
+      if (!nomeParam) {
+        continue;
+      }
+      params[nomeParam.toLowerCase()] = desescaparXml(p[2])
+        .replace(/^\r?\n/, "")
+        .replace(/\r?\n$/, "");
+    }
+
+    if (nome === "escrever") {
+      const caminho = params.caminho ?? params.path ?? params.file;
+      const conteudo = params.conteudo ?? params.content ?? params.code;
+      if (caminho && typeof conteudo === "string") {
+        const descricao = params.descricao ?? params.description ?? "";
+        blocos.push(
+          `\`\`\`forge:escrever caminho="${caminho}" descricao="${descricao}"\n${conteudo}\n\`\`\``
+        );
+      } else {
+        logAgente(`AVISO: invoke de escrita sem caminho/conteudo:\n${m[0].slice(0, 300)}`);
+      }
+    } else if (params.acao) {
+      blocos.push("```forge:acao\n" + JSON.stringify(params) + "\n```");
+    } else if (nome && nome !== "acao") {
+      // Formato <invoke name="ler" ...> — o nome é a própria ação.
+      blocos.push("```forge:acao\n" + JSON.stringify({ acao: nome, ...params }) + "\n```");
+    }
+  }
+
+  if (blocos.length === 0) {
+    return texto;
+  }
+  logAgente(`Sintaxe XML/DSML convertida em ${blocos.length} bloco(s) de ação.`);
+  const restante = limpo
+    .replace(/<invoke\b[^>]*>[\s\S]*?<\/invoke>/gi, "")
+    .replace(/<\/?(?:calls|invoke)\b[^>]*>/gi, "")
+    .trim();
+  return restante.length > 0 ? `${restante}\n\n${blocos.join("\n\n")}` : blocos.join("\n\n");
+}
+
 /**
  * Extrai todas as ações presentes no texto de uma resposta do modelo.
  *
- * Duas sintaxes são suportadas:
+ * Três sintaxes são suportadas:
  * - ```forge:acao { JSON } ```          → ações de leitura/análise (parâmetros simples)
  * - ```forge:escrever caminho="..." descricao="..."\n<código bruto>```
  *                                        → ação de escrita (código NUNCA fica dentro de JSON,
  *                                          pra não quebrar com aspas/quebras de linha reais)
+ * - XML/DSML (<invoke name="forge:acao">…), normalizado antes do parsing
  */
 export function extrairAcoes(texto: string): Acao[] {
   const acoes: Acao[] = [];
+  texto = normalizarAcoesXml(texto);
 
   // 1) Ações de leitura/análise: formato JSON (parâmetros simples, seguro)
   const regexJson = /```forge:acao\s*([\s\S]*?)```/g;
@@ -159,10 +280,38 @@ export function extrairAcoes(texto: string): Acao[] {
       const obj = JSON.parse(bruto);
       if (obj && typeof obj.acao === "string") {
         if (obj.acao === "escrever") {
-          logAgente(
-            `AVISO: modelo emitiu escrita no formato JSON antigo (ignorado). ` +
-            `Verifique se agentActionEscreverExample no i18n.ts foi atualizado para o formato forge:escrever.\n---\n${bruto.slice(0, 300)}\n---`
-          );
+          // Vários modelos emitem a escrita dentro do JSON (novas linhas vêm
+          // escapadas como \n). Aceita o formato em vez de descartá-lo.
+          if (typeof obj.caminho === "string" && typeof obj.conteudo === "string") {
+            acoes.push({
+              acao: "escrever",
+              caminho: obj.caminho,
+              conteudo: obj.conteudo,
+              descricao: typeof obj.descricao === "string" ? obj.descricao : "",
+            });
+          } else {
+            logAgente(
+              `AVISO: bloco forge:acao de escrita sem caminho/conteudo válidos:\n---\n${bruto.slice(0, 300)}\n---`
+            );
+          }
+        } else if (obj.acao === "editar") {
+          if (
+            typeof obj.caminho === "string" &&
+            typeof obj.antigo === "string" &&
+            typeof obj.novo === "string"
+          ) {
+            acoes.push({
+              acao: "editar",
+              caminho: obj.caminho,
+              antigo: obj.antigo,
+              novo: obj.novo,
+              descricao: typeof obj.descricao === "string" ? obj.descricao : "",
+            });
+          } else {
+            logAgente(
+              `AVISO: bloco forge:acao de edição sem caminho/antigo/novo válidos:\n---\n${bruto.slice(0, 300)}\n---`
+            );
+          }
         } else {
           acoes.push(obj as Acao);
         }
@@ -199,7 +348,11 @@ export function extrairAcoes(texto: string): Acao[] {
 export function removerBlocosAcao(texto: string, incluirBlocosArquivo = false): string {
   let limpo = texto
     .replace(/```forge:acao\s*[\s\S]*?```/g, "")
-    .replace(/```forge:escrever[^\n]*\n[\s\S]*?```/g, "");
+    .replace(/```forge:escrever[^\n]*\n[\s\S]*?```/g, "")
+    // Blocos XML/DSML emitidos por alguns modelos no lugar dos blocos acima.
+    .replace(/<[\s|｜]*\/?[\s|｜]*DSML[\s|｜]*(?:calls|invoke)\b[\s\S]*?<\/[\s|｜]*\/?[\s|｜]*DSML[\s|｜]*(?:calls|invoke)>/gi, "")
+    .replace(/<invoke\b[^>]*name="forge[:_-][^"]*"[^>]*>[\s\S]*?<\/invoke>/gi, "")
+    .replace(/<\/?[\s|｜]*\/?[\s|｜]*DSML[\s|｜]*(?:calls|invoke)>/gi, "");
   if (incluirBlocosArquivo) {
     limpo = limpo.replace(/```[\w+#.-]+:\S+[^\n]*\n[\s\S]*?```/g, "");
   }
@@ -455,8 +608,10 @@ const PLACEHOLDERS = [
 /** Verifica se o conteúdo parece um placeholder gerado pelo modelo, não código real. */
 function conteudoParecePlaceholder(conteudo: string): boolean {
   const limpo = conteudo.trim();
-  // Muito curto para ser código real de um arquivo
-  if (limpo.length < 30) return true;
+  // Vazio ou só reticências não serve como conteúdo de arquivo.
+  if (limpo.length === 0 || /^[.\s…]+$/.test(limpo)) return true;
+  // Arquivos pequenos são legítimos (ex.: um .txt com "bom dia"), então só
+  // bloqueia quando o texto contém um marcador explícito de placeholder.
   const lower = limpo.toLowerCase();
   return PLACEHOLDERS.some(p => lower.includes(p.toLowerCase()));
 }
@@ -555,11 +710,32 @@ export async function aplicarEscrita(
   if (!jaVisivel) {
     // Aba normal no grupo ativo — cada arquivo ganha sua própria aba,
     // sem dividir a tela em colunas (evita o visual de diff).
-    await vscode.window.showTextDocument(doc, {
-      preview: false,
-      preserveFocus: true,
-      viewColumn: vscode.ViewColumn.Active,
-    });
+    try {
+      await vscode.window.showTextDocument(doc, {
+        preview: false,
+        preserveFocus: true,
+        viewColumn: vscode.ViewColumn.Active,
+      });
+      logAgente(`[ESCRITA] Aba aberta: ${caminho}`);
+    } catch (e) {
+      logAgente(
+        `[ESCRITA] Falha ao abrir aba de ${caminho}: ${(e as Error).message}. Tentando no primeiro grupo.`
+      );
+      try {
+        await vscode.window.showTextDocument(doc, {
+          preview: false,
+          preserveFocus: true,
+          viewColumn: vscode.ViewColumn.One,
+        });
+        logAgente(`[ESCRITA] Aba aberta (fallback): ${caminho}`);
+      } catch (e2) {
+        logAgente(
+          `[ESCRITA] Falha ao abrir aba (fallback) de ${caminho}: ${(e2 as Error).message}`
+        );
+      }
+    }
+  } else {
+    logAgente(`[ESCRITA] Aba já visível: ${caminho}`);
   }
 }
 
@@ -740,6 +916,13 @@ export class PreviaAoVivo {
       return;
     }
 
+    // Scripts auxiliares (.ps1/.bat/.cmd) nunca são gravados pelo agente —
+    // alterações devem ir direto para o arquivo do projeto.
+    if (/\.(ps1|bat|cmd)$/i.test(bloco.caminho.trim())) {
+      logAgente(`[PREVIA] bloco de script ignorado: ${bloco.caminho}`);
+      return;
+    }
+
     let arq = this.arquivos.get(bloco.caminho);
     if (!arq) {
       const uri = uriDoCaminho(bloco.caminho);
@@ -780,17 +963,24 @@ export class PreviaAoVivo {
     );
 
     if (!arq.aberto) {
-      arq.aberto = true;
       const visivel = vscode.window.visibleTextEditors.some(
         (e) => e.document.uri.toString() === arq!.uri.toString()
       );
       const doc = await vscode.workspace.openTextDocument(arq.uri);
       // Abre como aba no grupo ativo (sem dividir a tela em colunas).
-      await vscode.window.showTextDocument(doc, {
-        preview: false,
-        preserveFocus: true,
-        viewColumn: visivel ? undefined : vscode.ViewColumn.Active,
-      });
+      try {
+        await vscode.window.showTextDocument(doc, {
+          preview: false,
+          preserveFocus: true,
+          viewColumn: visivel ? undefined : vscode.ViewColumn.Active,
+        });
+        arq.aberto = true;
+        logAgente(`[PREVIA] Aba aberta: ${bloco.caminho}`);
+      } catch (e) {
+        logAgente(
+          `[PREVIA] Falha ao abrir aba de ${bloco.caminho}: ${(e as Error).message}`
+        );
+      }
     }
   }
 }

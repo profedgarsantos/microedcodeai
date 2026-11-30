@@ -27,6 +27,7 @@
   "cfgModel.description": "اسم النموذج المستخدم (مثل gpt-5.4-mini أو claude-sonnet-4-6 أو deepseek-v4-flash أو llama3.3).",
   "cfgBaseUrl.description": "عنوان URL الأساسي لواجهة API. اتركه فارغًا لاستخدام الافتراضي الخاص بالمزوّد المحدد.",
   "cfgSystemPrompt.description": "تعليمات النظام المرسلة إلى النموذج في بداية كل محادثة.",
+  "cfgRegrasGlobais.description": "قواعد عامة (على مستوى النظام) تُطبَّق على الوكيل في كل المشاريع. تُحفظ قواعد كل مشروع في ‎.microedcodeai/regras.md‎.",
   "cfgTemperature.description": "درجة حرارة أخذ العينات (الإبداع) للنموذج.",
   "cfgModoAgente.description": "وضع الوكيل: يتيح للذكاء الاصطناعي قراءة ملفات المشروع وتحليل المنطق واقتراح إنشاء/تحديث الشيفرة (مع الموافقة قبل التطبيق).",
   "cfgAplicarAutomaticamente.description": "تطبيق التغييرات تلقائيًا: عند التفعيل (الافتراضي)، يعدّل الذكاء الاصطناعي الملفات فورًا في VS Code. عطّله لمراجعة كل تغيير والموافقة عليه قبل التطبيق.",

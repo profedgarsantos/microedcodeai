@@ -27,6 +27,7 @@
   "cfgModel.description": "要使用的模型名称（例如 gpt-5.4-mini、claude-sonnet-4-6、deepseek-v4-flash、llama3.3）。",
   "cfgBaseUrl.description": "API 基础 URL。留空则使用所选提供商的默认值。",
   "cfgSystemPrompt.description": "每次对话开始时发送给模型的系统指令。",
+  "cfgRegrasGlobais.description": "应用于所有项目中的智能体的全局（系统）规则。各项目的规则保存在 .microedcodeai/regras.md 中。",
   "cfgTemperature.description": "模型的采样温度（创造性）。",
   "cfgModoAgente.description": "代理模式：允许 AI 读取项目文件、分析逻辑并提议创建/更新代码（应用前需批准）。",
   "cfgAplicarAutomaticamente.description": "自动应用更改：启用时（默认），AI 会立即在 VS Code 中修改文件。禁用后可在应用前审查并批准每项更改。",

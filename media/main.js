@@ -52,8 +52,13 @@
     modeloSelect: document.getElementById("cfg-modelo-select"),
     abaModelo: document.getElementById("aba-modelo"),
     abaGeral: document.getElementById("aba-geral"),
+    abaRegras: document.getElementById("aba-regras"),
     grupoModelo: document.getElementById("grupo-config-modelo"),
     grupoGeral: document.getElementById("grupo-config-geral"),
+    grupoRegras: document.getElementById("grupo-config-regras"),
+    regrasGlobais: document.getElementById("cfg-regras-globais"),
+    regrasProjeto: document.getElementById("cfg-regras-projeto"),
+    regrasProjetoNome: document.getElementById("regras-projeto-nome"),
     perfil: document.getElementById("cfg-perfil"),
     btnExcluirPerfil: document.getElementById("btn-excluir-perfil"),
     cfgEditando: document.getElementById("cfg-editando"),
@@ -203,6 +208,21 @@
       .replace(/```forge:acao\s*[\s\S]*?```/g, "")
       .replace(/```forge:escrever[^\n]*\n[\s\S]*?```/g, "");
 
+    // 1.1) Blocos XML/DSML: alguns modelos emitem < | | DSML | | invoke ...>
+    // em vez dos blocos acima; o backend converte, aqui só escondemos da tela.
+    limpo = limpo
+      .replace(/<[\s|｜]*\/?[\s|｜]*DSML[\s|｜]*(?:calls|invoke)\b[\s\S]*?<\/[^>]*(?:calls|invoke)>/gi, "")
+      .replace(/<invoke\b[^>]*name="forge[:_-][^"]*"[^>]*>[\s\S]*?<\/invoke>/gi, "")
+      .replace(/<\/?[\s|｜]*\/?[\s|｜]*DSML[\s|｜]*(?:calls|invoke)>/gi, "");
+
+    // Bloco DSML ainda aberto (sendo gerado pelo modelo).
+    var dsmlAberto = limpo.match(/<[\s|｜]*\/?[\s|｜]*DSML[\s|｜]*invoke\b/i);
+    if (dsmlAberto) {
+      limpo = limpo.slice(0, dsmlAberto.index).replace(/\s+$/, "");
+      limpo += "\n\n\u2699 " + _t("agentExecuting", "a\u00e7\u00e3o") + "\u2026";
+      return limpo;
+    }
+
     // 2) Bloco de ação ainda aberto (sendo gerado pelo modelo).
     var acaoAberta = limpo.match(/```forge:(acao|escrever)/);
     if (acaoAberta) {
@@ -217,6 +237,20 @@
 
     // 3) Remove os blocos markdown de arquivo já completos.
     limpo = limpo.replace(/```[\w+#.-]+:\S+[^\n]*\n[\s\S]*?```/g, "");
+
+    // 3.1) Blocos de código longos: no modo agente o código é gravado no
+    // arquivo (aba do editor), então não precisa poluir o chat.
+    limpo = limpo.replace(/```[^\n`]*\n([\s\S]*?)```/g, function (bloco, corpo) {
+      var linhas = corpo.split("\n").length;
+      return linhas >= 12 || corpo.length > 800 ? "" : bloco;
+    });
+
+    // 3.2) Bloco de código longo ainda aberto durante o streaming.
+    var blocoLongoAberto = limpo.match(/```[^\n`]*\n([\s\S]*)$/);
+    if (blocoLongoAberto && blocoLongoAberto[1].split("\n").length >= 12) {
+      limpo = limpo.slice(0, blocoLongoAberto.index).replace(/\s+$/, "");
+      limpo += "\n\n\u2699 " + _t("agentExecuting", "c\u00f3digo") + "\u2026";
+    }
 
     // 4) Bloco de arquivo ainda aberto: corta e informa qual arquivo está sendo editado.
     var arquivoAberto = limpo.match(/```[\w+#.-]+:(\S+)[^\n]*\n?/);
@@ -621,8 +655,6 @@
     esconderPaineis();
     if (el.painelHistorico) el.painelHistorico.classList.remove("oculto");
     if (el.mensagens) el.mensagens.classList.add("oculto");
-    var bv = el.mensagens.querySelector(".boas-vindas");
-    if (bv) bv.remove();
   }
 
   function fecharHistorico() {
@@ -803,8 +835,6 @@
     if (el.painelAbout) el.painelAbout.classList.remove("oculto");
     if (el.mensagens) el.mensagens.classList.add("oculto");
     if (el.aboutVersao) el.aboutVersao.textContent = versao || "?";
-    var bv = el.mensagens.querySelector(".boas-vindas");
-    if (bv) bv.remove();
   }
 
   function fecharAbout() {
@@ -816,6 +846,9 @@
     if (el.painelHistorico) el.painelHistorico.classList.add("oculto");
     if (el.painelAbout) el.painelAbout.classList.add("oculto");
     if (el.painelAlteracoes) el.painelAlteracoes.classList.add("oculto");
+    // Garante o chat visível: sem isto, alternar de aba deixava a área de
+    // mensagens oculta e a tela ficava vazia.
+    if (el.mensagens) el.mensagens.classList.remove("oculto");
   }
 
   // Última lista de microfones recebida, para recriar o select ao trocar idioma.
@@ -1004,28 +1037,43 @@
       el.previaUrl.disabled = !projeto;
       el.previaUrl.title = projeto ? "" : _t("configPreviewUrlNoProject");
     }
+    // As regras do projeto só fazem sentido com uma pasta aberta.
+    if (el.regrasProjeto) {
+      el.regrasProjeto.disabled = !projeto;
+      el.regrasProjeto.title = projeto ? "" : _t("configRulesNoProject");
+    }
+    if (el.regrasProjetoNome) {
+      el.regrasProjetoNome.textContent = projeto ? " \u2014 " + projeto : "";
+    }
   }
 
-  // Alterna entre a aba de modelo/provedor e a aba de demais configurações.
+  // Alterna entre as abas de modelo/provedor, demais configurações e regras.
   function selecionarAbaConfig(qual) {
-    var modelo = qual !== "geral";
-    if (el.abaModelo) {
-      el.abaModelo.classList.toggle("ativa", modelo);
-      el.abaModelo.setAttribute("aria-selected", modelo ? "true" : "false");
-    }
-    if (el.abaGeral) {
-      el.abaGeral.classList.toggle("ativa", !modelo);
-      el.abaGeral.setAttribute("aria-selected", modelo ? "false" : "true");
-    }
-    if (el.grupoModelo) {
-      el.grupoModelo.classList.toggle("oculto", !modelo);
-    }
-    if (el.grupoGeral) {
-      el.grupoGeral.classList.toggle("oculto", modelo);
+    var abas = [
+      ["modelo", el.abaModelo, el.grupoModelo],
+      ["geral", el.abaGeral, el.grupoGeral],
+      ["regras", el.abaRegras, el.grupoRegras],
+    ];
+    abas.forEach(function (item) {
+      var ativa = item[0] === qual;
+      if (item[1]) {
+        item[1].classList.toggle("ativa", ativa);
+        item[1].setAttribute("aria-selected", ativa ? "true" : "false");
+      }
+      if (item[2]) {
+        item[2].classList.toggle("oculto", !ativa);
+      }
+    });
+    // Cada aba começa no topo; sem isto a rolagem da aba anterior fica.
+    if (el.painelConfig) {
+      el.painelConfig.scrollTop = 0;
     }
   }
 
   function abrirConfig() {
+    // Fecha histórico/sobre/alterações e devolve o chat ao estado normal,
+    // evitando que a tela fique com a área de mensagens oculta.
+    esconderPaineis();
     perfilEmEdicao = "";
     definirValidando(false);
     selecionarAbaConfig("modelo");
@@ -1049,6 +1097,12 @@
     aplicarContextoProjetoPrevia(configAtual.projeto || "");
     if (el.execAuto) {
       el.execAuto.checked = configAtual.executarComandosAutomaticamente === true;
+    }
+    if (el.regrasGlobais) {
+      el.regrasGlobais.value = configAtual.regrasGlobais || "";
+    }
+    if (el.regrasProjeto) {
+      el.regrasProjeto.value = configAtual.regrasProjeto || "";
     }
     if (el.microfone) {
       el.microfone.value = configAtual.microfone || "";
@@ -1085,6 +1139,8 @@
       previaAutomatica: el.previaAuto ? el.previaAuto.checked : true,
       previaUrl: el.previaUrl ? el.previaUrl.value.trim() : "",
       executarComandosAutomaticamente: el.execAuto ? el.execAuto.checked : false,
+      regrasGlobais: el.regrasGlobais ? el.regrasGlobais.value : "",
+      regrasProjeto: el.regrasProjeto ? el.regrasProjeto.value : "",
       microfone: el.microfone ? el.microfone.value : "",
       audioModel: el.audioModelo ? el.audioModelo.value.trim() : "",
       // Se veio da edição de um modelo salvo, substitui a entrada antiga.
@@ -1353,6 +1409,11 @@
       selecionarAbaConfig("geral");
     });
   }
+  if (el.abaRegras) {
+    el.abaRegras.addEventListener("click", function () {
+      selecionarAbaConfig("regras");
+    });
+  }
 
   el.provider.addEventListener("change", function () {
     atualizarListaModelos(el.provider.value, "");
@@ -1567,6 +1628,12 @@
           // A URL de pré-visualização é lida das configurações do projeto.
           if (el.previaUrl) {
             el.previaUrl.value = msg.dados.previaUrl || "";
+          }
+          if (el.regrasGlobais) {
+            el.regrasGlobais.value = msg.dados.regrasGlobais || "";
+          }
+          if (el.regrasProjeto) {
+            el.regrasProjeto.value = msg.dados.regrasProjeto || "";
           }
         }
         break;

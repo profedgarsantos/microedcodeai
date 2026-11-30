@@ -27,6 +27,7 @@
   "cfgModel.description": "使用するモデル名（例: gpt-5.4-mini、claude-sonnet-4-6、deepseek-v4-flash、llama3.3）。",
   "cfgBaseUrl.description": "API のベース URL。空欄の場合は選択したプロバイダーの既定値を使用します。",
   "cfgSystemPrompt.description": "各会話の開始時にモデルへ送信するシステム指示。",
+  "cfgRegrasGlobais.description": "すべてのプロジェクトでエージェントに適用されるグローバル（システム）ルール。プロジェクトのルールは .microedcodeai/regras.md に保存されます。",
   "cfgTemperature.description": "モデルのサンプリング温度（創造性）。",
   "cfgModoAgente.description": "エージェントモード：AI がプロジェクトのファイルを読み取り、ロジックを分析し、コードの作成・更新を提案できるようにします（適用前に承認）。",
   "cfgAplicarAutomaticamente.description": "変更を自動的に適用：有効（既定）の場合、AI は VS Code 内のファイルをすぐに変更します。適用前に各変更を確認・承認するには無効にしてください。",

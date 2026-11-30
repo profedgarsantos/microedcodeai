@@ -5,6 +5,47 @@ All notable changes to **Microed CodeAI** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.0.7] - 2026-11-30
+
+### Added
+- **Configurable rules**: a new *Rules* tab in the settings panel with global rules (all
+  projects) and per-project rules (saved in `.microedcodeai/regras.md`). The rules are sent
+  to the model in both agent mode and normal chat.
+- **`editar` action**: the agent can replace an exact excerpt of a file without rewriting it:
+
+  ```forge:acao
+  {"acao": "editar", "caminho": "HelP/index.html", "antigo": "inteligência artificial", "novo": "ia artificial"}
+  ```
+
+  The file is saved on disk and its tab is opened, like a normal write.
+
+### Fixed
+- **The agent now really writes the files**: some models (e.g. `deepseek-v4-flash`) answer
+  with XML/DSML tags (`<invoke name="forge:acao">`, `<parameter …>`) instead of the fenced
+  action blocks. This syntax is now recognized and converted, so the files are written to
+  disk and opened in a separate editor tab.
+- **The agent no longer stops halfway through the task**: when a round ends with only
+  narrative ("I'll read the handler next…") and no action, the loop asks the model to
+  continue (up to twice). After writing files it keeps going until the task is done, and the
+  task always closes with a short summary of the saved files (no more silent endings).
+- **Files are always opened in the editor**: tab opening has a fallback and is logged in the
+  *Microed CodeAI (agente)* output.
+- **No more helper scripts**: writes to `.ps1`, `.bat` and `.cmd` and running them through the
+  terminal are blocked — the change goes straight to the target file, which is what opens.
+- **The agent can no longer edit files through the terminal** (`Set-Content`, `Out-File`,
+  `sed -i`, `WriteAllText`, etc. are blocked): only the write action saves and opens the tab.
+- **Short files are accepted**: the placeholder guard no longer rejects content under 30
+  characters (e.g. `testando.txt` with `bom dia`).
+- The agent prompt explicitly forbids XML/DSML tags.
+
+### Changed
+- **Code no longer fills the chat**: long code blocks generated in agent mode are hidden and the
+  changes are shown in the editor tabs. Terminal output cards are summarized (first lines only),
+  with the full output left in the VS Code terminal. When the model prints code in the chat
+  instead of writing it, the agent is asked to resend the file with `forge:escrever`.
+- After saving, the agent is told not to run terminal commands just to verify the file it
+  already wrote, avoiding unnecessary (and error-prone) terminal output in the chat.
+
 ## [4.0.6] - 2026-11-28
 
 ### Fixed
